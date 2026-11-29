@@ -14,7 +14,7 @@ export interface DiskSegment {
  */
 export function isDiskSpaceLow(usage: DiskUsage | null): boolean {
   if (usage === null || usage.total_bytes <= 0) return false;
-  return usage.free_bytes < Math.max(5 * GB, usage.total_bytes * 0.1);
+  return usage.free_bytes < Math.max(5 * GB, Math.min(usage.total_bytes * 0.1, 20 * GB));
 }
 
 /** Bytes Reset build environment frees: the toolchains plus the data-dir caches. */
