@@ -16,7 +16,7 @@ import {
 
 // UI surfaces (search labels, snippets) show a full row of dots so a
 // masked value reads unmistakably as a mask.
-const MASK_PLACEHOLDER = "••••••••";
+export const MASK_PLACEHOLDER = "••••••••";
 
 // Size-budgeted outputs (the crash report's prefilled issue URL) get a
 // single dot: every masked character costs 9 encoded chars there.

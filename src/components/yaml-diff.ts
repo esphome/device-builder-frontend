@@ -219,8 +219,10 @@ export class ESPHomeYamlDiff extends LitElement {
     let cursor = 0;
     for (const { valueFrom, valueTo } of ranges) {
       if (valueFrom > cursor) segments.push(content.slice(cursor, valueFrom));
+      // Bullets, not the real text: the plaintext never reaches the DOM
+      // while masked, so selecting and copying the diff can't leak it.
       segments.push(
-        html`<span class="sensitive">${content.slice(valueFrom, valueTo)}</span>`
+        html`<span class="sensitive">${"•".repeat(valueTo - valueFrom)}</span>`
       );
       cursor = valueTo;
     }

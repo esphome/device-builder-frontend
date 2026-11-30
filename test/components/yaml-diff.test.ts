@@ -53,11 +53,11 @@ describe("yaml-diff credential masking", () => {
     expect(passwordRows).toHaveLength(2);
     expect(passwordRows[0].className).toBe("remove");
     expect(passwordRows[1].className).toBe("add");
-    expect(sensitiveSpans(passwordRows[0])[0].textContent).toBe("hunter2");
-    expect(sensitiveSpans(passwordRows[1])[0].textContent).toBe("hunter3");
+    expect(sensitiveSpans(passwordRows[0])[0].textContent).toBe("•".repeat(7));
+    expect(sensitiveSpans(passwordRows[1])[0].textContent).toBe("•".repeat(7));
     // Only the value is inside the masked span; the key stays readable.
     const content = passwordRows[0].querySelector(".content")!;
-    expect(content.textContent).toBe("  password: hunter2");
+    expect(content.textContent).toBe("  password: •••••••");
   });
 
   it("masks a parent-scoped encryption key on context rows", async () => {
@@ -67,7 +67,7 @@ describe("yaml-diff credential masking", () => {
     });
     const keyRow = rowsContaining(el, "key:")[0];
     expect(keyRow.className).toBe("context");
-    expect(sensitiveSpans(keyRow)[0].textContent).toBe("q1w2e3r4t5y6u7i8o9p0==");
+    expect(sensitiveSpans(keyRow)[0].textContent).toBe("•".repeat(22));
   });
 
   it("masks a context row that is sensitive only on the old side", async () => {
@@ -79,7 +79,7 @@ describe("yaml-diff credential masking", () => {
     });
     const keyRow = rowsContaining(el, "key:")[0];
     expect(keyRow.className).toBe("context");
-    expect(sensitiveSpans(keyRow)[0].textContent).toBe("q1w2e3r4==");
+    expect(sensitiveSpans(keyRow)[0].textContent).toBe("•".repeat(10));
   });
 
   it("leaves non-sensitive values unwrapped", async () => {
@@ -98,9 +98,12 @@ describe("yaml-diff credential masking", () => {
       revealSensitive: true,
     });
     expect(sensitiveSpans(el.shadowRoot!)).toHaveLength(0);
+    expect(el.shadowRoot!.textContent).toContain("hunter2");
 
     el.revealSensitive = false;
     await el.updateComplete;
     expect(sensitiveSpans(el.shadowRoot!).length).toBeGreaterThan(0);
+    expect(el.shadowRoot!.textContent).not.toContain("hunter");
+    expect(el.shadowRoot!.textContent).not.toContain("q1w2e3r4");
   });
 });
