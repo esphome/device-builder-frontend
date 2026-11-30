@@ -21,11 +21,13 @@ class FakeData {
   clearData(): void {
     this.store.clear();
   }
+  // Browsers treat "Text" as an alias of text/plain.
+  private key = (type: string): string => (type === "Text" ? "text/plain" : type);
   setData(type: string, value: string): void {
-    this.store.set(type, value);
+    this.store.set(this.key(type), value);
   }
   getData(type: string): string {
-    return this.store.get(type) ?? "";
+    return this.store.get(this.key(type)) ?? "";
   }
 }
 
@@ -160,6 +162,33 @@ describe("clipboard through a real EditorView", () => {
     v.contentDOM.dispatchEvent(ev);
     expect(data.getData("Text")).toBe(P);
     expect(data.getData(TOKEN_MIME)).not.toBe("");
+  });
+
+  it("a redacting dragstart strips browser-added formats carrying the secret", () => {
+    const v = mount();
+    select(v, hunter, hunter + 7);
+    const data = new FakeData();
+    data.setData("text/plain", "hunter2");
+    data.setData("text/html", "<span>hunter2</span>");
+    data.setData("text/uri-list", "http://x/?hunter2");
+    fire(v, "dragstart", data);
+    expect([...data.store.values()].some((x) => x.includes("hunter2"))).toBe(false);
+    expect(data.getData("text/plain")).toBe(P);
+    expect(data.getData("text/html")).toBe("");
+    expect(data.getData("text/uri-list")).toBe("");
+    expect(data.getData(TOKEN_MIME)).toMatch(/^[0-9a-f]{32}$/);
+    expect(data.effectAllowed).toBe("copyMove");
+  });
+
+  it("a non-redacting dragstart leaves pre-populated formats alone", () => {
+    const v = mount();
+    select(v, 0, 5);
+    const data = new FakeData();
+    data.setData("text/html", "<span>wifi:</span>");
+    fire(v, "dragstart", data);
+    expect(data.getData("text/html")).toBe("<span>wifi:</span>");
+    expect(data.getData("text/plain")).toBe("wifi:");
+    expect(data.getData(TOKEN_MIME)).toBe("");
   });
 });
 

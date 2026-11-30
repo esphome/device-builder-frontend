@@ -24,10 +24,15 @@
  * Event ordering: the output filter runs inside CodeMirror's own
  * handler on `contentDOM`, which for copy then calls `clearData()`,
  * so the token is written by a bubble-phase listener on `view.dom`
- * (after CodeMirror). Paste / drop listeners are capture-phase (before
- * CodeMirror) because the input filter runs synchronously inside its
- * handler. Text that still holds the placeholder after the restore
- * attempt is reported through `onUnresolvedPlaceholder`.
+ * (after CodeMirror). CodeMirror's dragstart does not clear, and the
+ * browser pre-fills the drag store from the DOM (text/html would carry
+ * the real secret), so for a redacting dragstart that listener clears
+ * the store and rewrites only the redacted text/plain plus the token
+ * (`effectAllowed` is untouched by `clearData`). Paste / drop
+ * listeners are capture-phase (before CodeMirror) because the input
+ * filter runs synchronously inside its handler. Text that still holds
+ * the placeholder after the restore attempt is reported through
+ * `onUnresolvedPlaceholder`.
  *
  * Linewise caveat: CodeMirror decides whether a paste is linewise
  * by comparing the text AFTER the input filter with its own record of
@@ -131,6 +136,12 @@ function onOutput(e: Event): void {
   const data = dataOf(e as TransferEvent);
   if (!redaction || !data) return;
   const record = { token: newToken(), ...redaction };
+  // CodeMirror's dragstart only overwrites "Text"; the browser also
+  // pre-filled text/html (and maybe more) with the real secret.
+  if (e.type === "dragstart") {
+    data.clearData();
+    data.setData("text/plain", record.redacted);
+  }
   data.setData(TOKEN_MIME, record.token);
   if (e.type === "dragstart") transferState.drag = record;
   else transferState.clipboard = record;

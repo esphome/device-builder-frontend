@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { mount } from "../_dom.js";
 import { ESPHomeYamlDiff } from "../../src/components/yaml-diff.js";
+import { MASK_PLACEHOLDER } from "../../src/util/yaml-sensitive-redact.js";
 
 const OLD_YAML = [
   "esphome:",
@@ -53,11 +54,11 @@ describe("yaml-diff credential masking", () => {
     expect(passwordRows).toHaveLength(2);
     expect(passwordRows[0].className).toBe("remove");
     expect(passwordRows[1].className).toBe("add");
-    expect(sensitiveSpans(passwordRows[0])[0].textContent).toBe("•".repeat(7));
-    expect(sensitiveSpans(passwordRows[1])[0].textContent).toBe("•".repeat(7));
+    expect(sensitiveSpans(passwordRows[0])[0].textContent).toBe(MASK_PLACEHOLDER);
+    expect(sensitiveSpans(passwordRows[1])[0].textContent).toBe(MASK_PLACEHOLDER);
     // Only the value is inside the masked span; the key stays readable.
     const content = passwordRows[0].querySelector(".content")!;
-    expect(content.textContent).toBe("  password: •••••••");
+    expect(content.textContent).toBe(`  password: ${MASK_PLACEHOLDER}`);
   });
 
   it("masks a parent-scoped encryption key on context rows", async () => {
@@ -67,7 +68,7 @@ describe("yaml-diff credential masking", () => {
     });
     const keyRow = rowsContaining(el, "key:")[0];
     expect(keyRow.className).toBe("context");
-    expect(sensitiveSpans(keyRow)[0].textContent).toBe("•".repeat(22));
+    expect(sensitiveSpans(keyRow)[0].textContent).toBe(MASK_PLACEHOLDER);
   });
 
   it("masks a context row that is sensitive only on the old side", async () => {
@@ -79,7 +80,19 @@ describe("yaml-diff credential masking", () => {
     });
     const keyRow = rowsContaining(el, "key:")[0];
     expect(keyRow.className).toBe("context");
-    expect(sensitiveSpans(keyRow)[0].textContent).toBe("•".repeat(10));
+    expect(sensitiveSpans(keyRow)[0].textContent).toBe(MASK_PLACEHOLDER);
+  });
+
+  it("renders the fixed placeholder for values shorter and longer than it", async () => {
+    const el = await mount(new ESPHomeYamlDiff(), {
+      oldValue: "wifi:\n  password: abc\n",
+      newValue: "wifi:\n  password: a-much-longer-secret-value\n",
+    });
+    const rows = rowsContaining(el, "password:");
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(sensitiveSpans(row)[0].textContent).toBe(MASK_PLACEHOLDER);
+    }
   });
 
   it("leaves non-sensitive values unwrapped", async () => {

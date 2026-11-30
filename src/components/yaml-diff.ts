@@ -7,6 +7,7 @@ import { darkModeContext, localizeContext } from "../context/index.js";
 import { sensitiveMaskDeclarationsCss } from "../styles/sensitive-mask.js";
 import { initialDarkMode } from "../util/dark-mode.js";
 import { type DiffLine, diffLines } from "../util/diff-lines.js";
+import { MASK_PLACEHOLDER } from "../util/yaml-sensitive-redact.js";
 import {
   findSensitiveValueRanges,
   type SensitiveValueRange,
@@ -219,11 +220,9 @@ export class ESPHomeYamlDiff extends LitElement {
     let cursor = 0;
     for (const { valueFrom, valueTo } of ranges) {
       if (valueFrom > cursor) segments.push(content.slice(cursor, valueFrom));
-      // Bullets, not the real text: the plaintext never reaches the DOM
-      // while masked, so selecting and copying the diff can't leak it.
-      segments.push(
-        html`<span class="sensitive">${"•".repeat(valueTo - valueFrom)}</span>`
-      );
+      // Fixed placeholder, not the real text: the plaintext never reaches
+      // the DOM while masked, and the run length can't leak the secret's.
+      segments.push(html`<span class="sensitive">${MASK_PLACEHOLDER}</span>`);
       cursor = valueTo;
     }
     if (cursor < content.length) segments.push(content.slice(cursor));
