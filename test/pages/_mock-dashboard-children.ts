@@ -6,7 +6,9 @@ import { vi } from "vitest";
 // The vi.mock calls run when this module is evaluated, so they register
 // before later imports pull in the components. Paths resolve relative to
 // this file, so it must stay beside the page tests.
+vi.mock("@home-assistant/webawesome/dist/components/dialog/dialog.js", () => ({}));
 vi.mock("@home-assistant/webawesome/dist/components/icon/icon.js", () => ({}));
+vi.mock("@home-assistant/webawesome/dist/components/button/button.js", () => ({}));
 vi.mock("../../src/components/accept-peer-dialog.js", () => ({}));
 vi.mock("../../src/components/adopt-dialog.js", () => ({}));
 vi.mock("../../src/components/encryption-key-dialog.js", () => ({}));
