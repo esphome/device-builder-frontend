@@ -9,7 +9,7 @@ import type { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ESPHomeYamlEditor } from "../../src/components/yaml-editor.js";
-import { clearSensitiveClipboardShadow } from "../../src/util/yaml-sensitive-clipboard.js";
+import { clearSensitiveClipboardShadow } from "../../src/util/yaml-sensitive-clipboard-store.js";
 
 const { toastWarning } = vi.hoisted(() => ({ toastWarning: vi.fn() }));
 vi.mock("sonner-js", () => ({

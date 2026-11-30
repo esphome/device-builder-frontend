@@ -4,7 +4,7 @@ import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ESPHomeApp } from "../../../src/components/app-shell.js";
 import { onAuthRequired } from "../../../src/components/app-shell/auth.js";
-import { clearSensitiveClipboardShadow } from "../../../src/util/yaml-sensitive-clipboard.js";
+import { clearSensitiveClipboardShadow } from "../../../src/util/yaml-sensitive-clipboard-store.js";
 import { sensitiveValueMaskExtension } from "../../../src/util/yaml-sensitive-mask.js";
 
 const DOC = "wifi:\n  password: hunter2\n";

@@ -7,7 +7,7 @@
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearSensitiveClipboardShadow } from "../../src/util/yaml-sensitive-clipboard.js";
+import { clearSensitiveClipboardShadow } from "../../src/util/yaml-sensitive-clipboard-store.js";
 import { sensitiveValueMaskExtension } from "../../src/util/yaml-sensitive-mask.js";
 
 const P = "••••••••";

@@ -17,7 +17,9 @@
  * AND its text still equals that record's redacted text. The slots
  * are module-level on purpose: copy from one device's YAML and paste
  * into another still works, and the editor is rebuilt on theme
- * changes. `clearSensitiveClipboardShadow()` drops them (sign-out).
+ * changes. They live in `yaml-sensitive-clipboard-store.ts` (no
+ * CodeMirror, so the app shell can import it); its
+ * `clearSensitiveClipboardShadow()` drops them (sign-out).
  *
  * Event ordering: the output filter runs inside CodeMirror's own
  * handler on `contentDOM`, which for copy then calls `clearData()`,
@@ -36,6 +38,7 @@
 
 import { type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin } from "@codemirror/view";
+import { transferState } from "./yaml-sensitive-clipboard-store.js";
 import { MASK_PLACEHOLDER } from "./yaml-sensitive-redact.js";
 
 interface Span {
@@ -43,28 +46,7 @@ interface Span {
   to: number;
 }
 
-interface Redaction {
-  redacted: string;
-  original: string;
-}
-
-interface TransferRecord extends Redaction {
-  token: string;
-}
-
 const TOKEN_MIME = "application/x-esphome-masked-copy";
-
-let clipboardRecord: TransferRecord | null = null;
-let dragRecord: TransferRecord | null = null;
-/** Set by the output filter, promoted (or dropped) by the event listeners. */
-let pending: Redaction | null = null;
-/** The record the in-flight paste / drop event identified, if any. */
-let incoming: TransferRecord | null = null;
-
-/** Forget every stored original (call when the session ends). */
-export function clearSensitiveClipboardShadow(): void {
-  clipboardRecord = dragRecord = pending = incoming = null;
-}
 
 // getRandomValues rather than randomUUID: the latter needs a secure
 // context and the dashboard is also served over plain http.
@@ -121,13 +103,13 @@ function outputFilter(
   const result = pieces
     ? pieces.map((p) => redactSlice(state, p, masked)).join(state.lineBreak)
     : MASK_PLACEHOLDER;
-  if (result !== text) pending = { redacted: result, original: text };
+  if (result !== text) transferState.pending = { redacted: result, original: text };
   return result;
 }
 
 function inputFilter(text: string, onUnresolved: (() => void) | undefined): string {
-  const record = incoming;
-  incoming = null;
+  const record = transferState.incoming;
+  transferState.incoming = null;
   const restored =
     record && text.replace(/\r\n?/g, "\n") === record.redacted ? record.original : text;
   if (restored.includes(MASK_PLACEHOLDER)) onUnresolved?.();
@@ -144,28 +126,28 @@ const dataOf = (e: TransferEvent): DataTransfer | null | undefined =>
 
 /** After CodeMirror's handler: tag a redacting copy / cut / dragstart. */
 function onOutput(e: Event): void {
-  const redaction = pending;
-  pending = null;
+  const redaction = transferState.pending;
+  transferState.pending = null;
   const data = dataOf(e as TransferEvent);
   if (!redaction || !data) return;
   const record = { token: newToken(), ...redaction };
   data.setData(TOKEN_MIME, record.token);
-  if (e.type === "dragstart") dragRecord = record;
-  else clipboardRecord = record;
+  if (e.type === "dragstart") transferState.drag = record;
+  else transferState.clipboard = record;
 }
 
 /** Before CodeMirror's handler: find the record this paste / drop carries. */
 function onInput(e: Event): void {
   const token = dataOf(e as TransferEvent)?.getData(TOKEN_MIME);
-  const record = e.type === "drop" ? dragRecord : clipboardRecord;
-  incoming = token && record?.token === token ? record : null;
+  const record = e.type === "drop" ? transferState.drag : transferState.clipboard;
+  transferState.incoming = token && record?.token === token ? record : null;
 }
 
 const discardPending = (): void => {
-  pending = null;
+  transferState.pending = null;
 };
 const discardIncoming = (): void => {
-  incoming = null;
+  transferState.incoming = null;
 };
 
 const OUTPUT_EVENTS = ["copy", "cut", "dragstart"] as const;
