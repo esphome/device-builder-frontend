@@ -13,6 +13,19 @@ export const isStatusUntracked = (
   nameAddMacSuffix: boolean
 ): boolean => nameAddMacSuffix && state !== DeviceState.ONLINE;
 
+/** True when the compiled integrations prove the config has no network.
+ *  Keyed on ESPHome's ``network`` component, which wifi, ethernet,
+ *  openthread and the ``host`` platform all auto-load. An empty list
+ *  (never compiled) proves nothing. */
+export const hasNoNetwork = (loadedIntegrations: readonly string[]): boolean =>
+  loadedIntegrations.length > 0 && !loadedIntegrations.includes("network");
+
+/** A device that can never be seen on the network shows no status at
+ *  all; a real ONLINE verdict still wins (e.g. stale compile storage).
+ *  Takes precedence over the untracked state. */
+export const isStatusHidden = (state: DeviceState, noNetwork: boolean): boolean =>
+  noNetwork && state !== DeviceState.ONLINE;
+
 /** Anchors the wire's `offline_seconds` to the browser clock on receipt, so
  *  the duration ticks locally and clock skew with the server can't show. */
 export const anchorOffline = (
@@ -33,10 +46,12 @@ export const anchorOffline = (
 export const offlineSeconds = (
   state: DeviceState,
   nameAddMacSuffix: boolean,
+  noNetwork: boolean,
   offlineSince: number | null,
   nowMs = Date.now()
 ): number | null =>
   state === DeviceState.OFFLINE &&
+  !isStatusHidden(state, noNetwork) &&
   !isStatusUntracked(state, nameAddMacSuffix) &&
   offlineSince !== null
     ? nowMs / 1000 - offlineSince
@@ -45,11 +60,14 @@ export const offlineSeconds = (
 /** Facet bucket id for untracked devices (beside the `DeviceState` values). */
 export const UNTRACKED_STATE = "untracked";
 
-/** The state bucket for *device*: `untracked` when the flag suppresses
- *  an OFFLINE/UNKNOWN verdict, else the raw runtime state. */
+/** The state bucket for *device*: `null` when it shows no status (no
+ *  network), `untracked` when the flag suppresses an OFFLINE/UNKNOWN
+ *  verdict, else the raw runtime state. */
 export const effectiveDeviceState = (
   device: ConfiguredDevice
-): DeviceState | typeof UNTRACKED_STATE =>
-  isStatusUntracked(device.runtime_state.state, device.name_add_mac_suffix)
-    ? UNTRACKED_STATE
-    : device.runtime_state.state;
+): DeviceState | typeof UNTRACKED_STATE | null =>
+  isStatusHidden(device.runtime_state.state, hasNoNetwork(device.loaded_integrations))
+    ? null
+    : isStatusUntracked(device.runtime_state.state, device.name_add_mac_suffix)
+      ? UNTRACKED_STATE
+      : device.runtime_state.state;
