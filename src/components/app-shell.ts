@@ -75,7 +75,7 @@ import {
   markSerialActivity,
   SerialConnectAnnouncements,
 } from "../util/serial-reacquire.js";
-import { onLoginSubmit } from "./app-shell/auth.js";
+import { onAuthRequired, onLoginSubmit } from "./app-shell/auth.js";
 import {
   connectionOverlayStyles,
   ReconnectPillGate,
@@ -436,11 +436,7 @@ export class ESPHomeApp extends LitElement {
       this._apiConnected = true;
       void this._api.ready.then(() => this._afterAuthenticated());
     };
-    this._api.onAuthRequired = () => {
-      this._authState = "needs-login";
-      this._authError = null;
-      this._rateLimitedUntil = 0;
-    };
+    this._api.onAuthRequired = () => onAuthRequired(this);
     this._api.onDisconnected = () => {
       console.warn("WebSocket disconnected, will auto-reconnect...");
       this._apiConnected = false;

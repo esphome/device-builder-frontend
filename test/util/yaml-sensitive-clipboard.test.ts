@@ -3,7 +3,7 @@
  */
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   sensitiveValueMaskExtension,
   setRevealSensitiveEffect,
@@ -13,12 +13,17 @@ const P = "••••••••";
 const DOC =
   "wifi:\n  domain: net\n  password: hunter2\napi:\n  encryption:\n    key: abc123\n";
 
-function mk(doc = DOC, reveal = false, maskAll = false): EditorState {
+function mk(
+  doc = DOC,
+  reveal = false,
+  maskAll = false,
+  onUnresolvedPlaceholder?: () => void
+): EditorState {
   return EditorState.create({
     doc,
     extensions: [
       EditorState.allowMultipleSelections.of(true),
-      sensitiveValueMaskExtension(reveal, maskAll),
+      sensitiveValueMaskExtension(reveal, maskAll, { onUnresolvedPlaceholder }),
     ],
   });
 }
@@ -40,10 +45,6 @@ const at = (needle: string, len = needle.length): [number, number] => {
 };
 
 describe("clipboard output filter", () => {
-  it("returns input unchanged when no shadow exists", () => {
-    expect(inp(mk(), P)).toBe(P);
-  });
-
   it("redacts a fully selected masked value", () => {
     const s = withSel(mk(), at("hunter2"));
     expect(copy(s)).toBe(P);
@@ -70,7 +71,6 @@ describe("clipboard output filter", () => {
   it("leaves a non-sensitive selection alone and records no shadow", () => {
     const s = withSel(mk(), at("net"));
     expect(copy(s)).toBe("net");
-    expect(inp(s, "net")).toBe("net");
   });
 
   it("passes everything through when revealed", () => {
@@ -113,36 +113,29 @@ describe("clipboard output filter", () => {
   });
 });
 
-describe("clipboard input filter and shadow", () => {
-  it("restores the original when the redacted text comes back", () => {
+describe("clipboard input filter (state level, no transfer token)", () => {
+  it("never restores on text equality alone", () => {
     const s = withSel(mk(), [0, DOC.length]);
     const copied = copy(s);
-    expect(inp(s, copied)).toBe(DOC);
+    expect(inp(s, copied)).toBe(copied);
+    expect(inp(s, copied.replace(/\n/g, "\r\n"))).toBe(copied.replace(/\n/g, "\r\n"));
   });
 
-  it("normalises CRLF before comparing", () => {
-    const s = withSel(mk(), [0, DOC.length]);
-    const copied = copy(s);
-    expect(inp(s, copied.replace(/\n/g, "\r\n"))).toBe(DOC);
-    expect(inp(s, copied.replace(/\n/g, "\r"))).toBe(DOC);
-  });
-
-  it("leaves non-matching input untouched", () => {
-    const s = withSel(mk(), at("hunter2"));
-    copy(s);
+  it("passes unrelated text through without a warning", () => {
+    const onUnresolved = vi.fn();
+    const s = mk(DOC, false, false, onUnresolved);
     expect(inp(s, "other")).toBe("other");
-    expect(inp(s, `${P}x`)).toBe(`${P}x`);
+    expect(onUnresolved).not.toHaveBeenCalled();
   });
 
-  it("works across editors (module-level shadow) and while revealed", () => {
-    copy(withSel(mk(), at("hunter2")));
-    expect(inp(mk("x: 1\n", true), P)).toBe("hunter2");
+  it("reports text that still holds the placeholder", () => {
+    const onUnresolved = vi.fn();
+    const s = mk(DOC, false, false, onUnresolved);
+    expect(inp(s, `key: ${P}`)).toBe(`key: ${P}`);
+    expect(onUnresolved).toHaveBeenCalledTimes(1);
   });
 
-  it("a later copy that redacts nothing keeps the earlier shadow", () => {
-    const s = withSel(mk(), at("hunter2"));
-    copy(s);
-    copy(withSel(mk(), at("net")));
-    expect(inp(s, P)).toBe("hunter2");
+  it("tolerates a placeholder with no callback registered", () => {
+    expect(inp(mk(), P)).toBe(P);
   });
 });

@@ -1,5 +1,6 @@
 import { APIError } from "../../api/index.js";
 import { ErrorCode } from "../../api/types/protocol.js";
+import { clearSensitiveClipboardShadow } from "../../util/yaml-sensitive-clipboard.js";
 import type { ESPHomeApp } from "../app-shell.js";
 
 // Parse the "try again in Xs" hint out of the backend's rate-limit details.
@@ -8,6 +9,16 @@ export function parseRateLimitSeconds(details: string): number {
   if (!match) return 0;
   const n = Number(match[1]);
   return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+// The session is gone: show the login screen and forget any credential the
+// YAML editor's copy / drag shadow still holds, so a later sign-in in this
+// tab cannot paste the previous session's secret.
+export function onAuthRequired(host: ESPHomeApp): void {
+  host._authState = "needs-login";
+  host._authError = null;
+  host._rateLimitedUntil = 0;
+  clearSensitiveClipboardShadow();
 }
 
 export async function onLoginSubmit(

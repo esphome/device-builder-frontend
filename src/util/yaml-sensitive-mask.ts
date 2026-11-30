@@ -69,9 +69,15 @@ function computeDecorations(
   return Decoration.set(built, true);
 }
 
+export interface SensitiveMaskOptions {
+  /** Pasted / dropped text still holds the masked placeholder. */
+  onUnresolvedPlaceholder?: () => void;
+}
+
 export function sensitiveValueMaskExtension(
   initialReveal = false,
-  maskAllValues = false
+  maskAllValues = false,
+  options: SensitiveMaskOptions = {}
 ): Extension {
   // Holds the current reveal flag so the field can short-circuit
   // when the user has the toolbar reveal button on.
@@ -116,7 +122,7 @@ export function sensitiveValueMaskExtension(
       .field(decoField)
       .between(0, state.doc.length, (from, to) => void out.push({ from, to }));
     return out;
-  });
+  }, options.onUnresolvedPlaceholder);
 
   return [revealedField, decoField, clipboard, sensitiveMaskTheme];
 }

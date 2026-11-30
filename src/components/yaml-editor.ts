@@ -34,6 +34,7 @@ import { openTargetUrl } from "../util/file-paths.js";
 import { fireEvent } from "../util/fire-event.js";
 import { idleCompletion } from "../util/idle-completion.js";
 import { navigate } from "../util/navigation.js";
+import { notifyWarning } from "../util/notify.js";
 import { createYamlCompletionSource } from "../util/yaml-completion.js";
 import {
   cursorKeyPathAt,
@@ -243,7 +244,10 @@ export class ESPHomeYamlEditor extends CodeMirrorEditorElement {
       tooltips({
         tooltipSpace: (view) => view.scrollDOM.getBoundingClientRect(),
       }),
-      sensitiveValueMaskExtension(this.revealSensitive, this.maskAllValues),
+      sensitiveValueMaskExtension(this.revealSensitive, this.maskAllValues, {
+        onUnresolvedPlaceholder: () =>
+          notifyWarning(this._localize("yaml_editor.masked_paste_unresolved")),
+      }),
       yamlStickyScroll({
         highlightStyle: this._darkMode ? darkHighlight : lightHighlight,
         background: this._darkMode ? EDITOR_BG_DARK : EDITOR_BG_LIGHT,
