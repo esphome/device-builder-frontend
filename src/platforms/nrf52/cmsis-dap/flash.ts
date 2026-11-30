@@ -18,6 +18,7 @@ export type CmsisDapFailure =
   | "no-dap"
   | "wrong-chip"
   | "protected"
+  | "not-restarted"
   | "image"
   | "device-lost"
   | "connect"
@@ -38,10 +39,13 @@ type Engine = Awaited<ReturnType<typeof loadCmsisDapEngine>>;
 
 /** ``opened``: the chip was halted for the write, or its erase began. */
 function failureKind(engine: Engine, err: unknown, opened: boolean): CmsisDapFailure {
+  // A claim another program holds fails like a lost device, so it goes first.
+  if (err instanceof engine.ProbeInUseError) return "access-denied";
   if (isUsbDeviceLost(err)) return "device-lost";
   if (err instanceof engine.NoDapInterfaceError) return "no-dap";
   if (err instanceof engine.WrongChipError) return "wrong-chip";
   if (err instanceof engine.ProtectedChipError) return "protected";
+  if (err instanceof engine.NotRestartedError) return "not-restarted";
   if (err instanceof engine.ImageOutOfRangeError) return "image";
   if (!opened) return isUsbAccessDenied(err) ? "access-denied" : "connect";
   return "flash";
@@ -107,6 +111,11 @@ export function cmsisDapFailureCopy(
       return { title: localize("firmware.cmsis_dap_no_interface"), detail };
     case "wrong-chip":
       return { title: localize("firmware.cmsis_dap_wrong_chip"), detail };
+    case "not-restarted":
+      return {
+        title: localize("firmware.nrf_smp_restart_needed_title"),
+        detail: localize("firmware.nrf_smp_restart_needed"),
+      };
     case "protected":
       return {
         title: localize("firmware.cmsis_dap_protected_title"),

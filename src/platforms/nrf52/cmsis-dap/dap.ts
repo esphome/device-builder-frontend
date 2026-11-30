@@ -25,6 +25,7 @@ export const REQ_READ = 0x02;
 const ACK_OK = 1;
 const ACK_WAIT = 2;
 const ACK_FAULT = 4;
+const ACK_NO_RESPONSE = 0x07;
 const ACK_MASK = 0x07;
 const PROTOCOL_ERROR = 0x08;
 
@@ -52,6 +53,11 @@ export class DapTransferError extends DapError {
   get isFault(): boolean {
     return (this.ack & ACK_MASK) === ACK_FAULT;
   }
+
+  /** Nothing answered, or the answer was garbled: the target dropped off the link. */
+  get isUnanswered(): boolean {
+    return (this.ack & PROTOCOL_ERROR) !== 0 || (this.ack & ACK_MASK) === ACK_NO_RESPONSE;
+  }
 }
 
 function ackName(ack: number): string {
@@ -61,7 +67,7 @@ function ackName(ack: number): string {
       return "WAIT";
     case ACK_FAULT:
       return "FAULT";
-    case 7:
+    case ACK_NO_RESPONSE:
       return "no response from the target";
     default:
       return `ACK ${ack & ACK_MASK}`;
@@ -245,6 +251,17 @@ export function findDapInterface(device: USBDevice): BulkEndpoints | null {
   return pick ? { iface: pick.iface, epOut: pick.epOut, epIn: pick.epIn } : null;
 }
 
+/** Another program holds the probe's interface (pyOCD, OpenOCD), or the OS refused it. */
+export class ProbeInUseError extends DapError {
+  constructor(
+    // Error.cause needs lib ES2022; the field is declared here instead.
+    readonly cause: unknown
+  ) {
+    super("The debugger's CMSIS-DAP interface could not be claimed");
+    this.name = "ProbeInUseError";
+  }
+}
+
 /** The probe has no CMSIS-DAP v2 interface (an HID-only probe). */
 export class NoDapInterfaceError extends DapError {
   constructor() {
@@ -269,7 +286,9 @@ export class UsbDapTransport implements DapTransport {
       if (device.configuration === null) await device.selectConfiguration(1);
       const ep = findDapInterface(device);
       if (!ep) throw new NoDapInterfaceError();
-      await device.claimInterface(ep.iface);
+      await device.claimInterface(ep.iface).catch((err: unknown) => {
+        throw new ProbeInUseError(err);
+      });
       return new UsbDapTransport(device, ep);
     } catch (err) {
       await device.close().catch(() => {});

@@ -9,6 +9,7 @@ import { formatAddress } from "../../../util/flash-log.js";
 import { hexImageSize, type HexSegment } from "../../../util/intel-hex.js";
 import { sleep } from "../../../util/sleep.js";
 import { type Nrf54lChip, nrf54lChipByPart, outOfRange } from "./chips.js";
+import { DapTransferError } from "./dap.js";
 import { AP_IDR, type SwdTarget } from "./swd.js";
 
 const AHB_AP = 0;
@@ -62,6 +63,25 @@ export class WrongChipError extends Error {
   constructor(readonly found: string) {
     super(`The probe is connected to ${found}`);
     this.name = "WrongChipError";
+  }
+}
+
+/** A register did not reach the value awaited in time. */
+class PollTimeoutError extends Error {
+  constructor(what: string) {
+    super(`Timed out waiting for ${what}`);
+    this.name = "PollTimeoutError";
+  }
+}
+
+/** The image was written and verified, but the chip could not be restarted. */
+export class NotRestartedError extends Error {
+  constructor(
+    // Error.cause needs lib ES2022; the field is declared here instead.
+    readonly cause: unknown
+  ) {
+    super("The firmware was written, but the chip could not be restarted");
+    this.name = "NotRestartedError";
   }
 }
 
@@ -138,7 +158,7 @@ async function poll(
   for (;;) {
     const value = await read();
     if (done(value)) return value;
-    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}`);
+    if (Date.now() > deadline) throw new PollTimeoutError(what);
     await sleep(10);
   }
 }
@@ -181,8 +201,16 @@ async function unlock(
   if (!(await isUnlocked(target))) throw new Error("The chip is still protected");
 }
 
+// A reset request can cut its own acknowledgement off; nothing else is expected.
+const ignoreUnanswered = (err: unknown): void => {
+  if (!(err instanceof DapTransferError && err.isUnanswered)) throw err;
+};
+
 /** Halt the core at its reset vector, so no firmware runs while RRAM is written. */
-async function resetAndHalt(target: SwdTarget): Promise<void> {
+async function resetAndHalt(
+  target: SwdTarget,
+  log: (line: string) => void
+): Promise<void> {
   const halted = () =>
     poll(
       () => target.read32(AHB_AP, DHCSR),
@@ -195,12 +223,14 @@ async function resetAndHalt(target: SwdTarget): Promise<void> {
   const demcr = await target.read32(AHB_AP, DEMCR);
   await target.write32(AHB_AP, DEMCR, demcr | VC_CORERESET);
   // The reset lands before the write is acknowledged on some chips.
-  await target.write32(AHB_AP, AIRCR, AIRCR_SYSRESETREQ).catch(() => {});
+  await target.write32(AHB_AP, AIRCR, AIRCR_SYSRESETREQ).catch(ignoreUnanswered);
   await sleep(50);
   try {
     await halted();
-  } catch {
+  } catch (err) {
+    if (!(err instanceof DapTransferError || err instanceof PollTimeoutError)) throw err;
     // The reset dropped the debug connection; bring it back and halt again.
+    log(`Reconnecting after the reset (${err.message})`);
     await target.connect();
     await target.write32(AHB_AP, DHCSR, DBGKEY | C_HALT | C_DEBUGEN);
     await halted();
@@ -241,7 +271,7 @@ export async function prepareNrf54l(
     if (!allowErase) throw new ProtectedChipError();
     await unlock(target, log, onErase);
   }
-  await resetAndHalt(target);
+  await resetAndHalt(target, log);
   const chip = await detectChip(target);
   log(`Halted the ${chip.name}`);
   await stopWatchdog(target);
@@ -288,9 +318,12 @@ export async function writeNrf54l(
     }
     await target.write32(AHB_AP, rramc + RRAMC_TASKS_COMMITWRITEBUF, 1);
     await ready();
-  } finally {
+  } catch (err) {
+    // Best effort: the write's own failure is the one to report.
     await target.write32(AHB_AP, rramc + RRAMC_CONFIG, 0).catch(() => {});
+    throw err;
   }
+  await target.write32(AHB_AP, rramc + RRAMC_CONFIG, 0);
 
   log("Verifying");
   for (const run of runs) {
@@ -300,9 +333,16 @@ export async function writeNrf54l(
   }
 }
 
-/** Let the core go and reset it into the new firmware. */
+/**
+ * Let the core go and reset it into the new firmware. A refused write throws
+ * ``NotRestartedError``; a lost USB device throws as it is.
+ */
 export async function runNrf54l(target: SwdTarget): Promise<void> {
-  await target.write32(AHB_AP, DHCSR, DBGKEY);
-  // The reset can cut the acknowledgement off; the chip restarts either way.
-  await target.write32(AHB_AP, AIRCR, AIRCR_SYSRESETREQ).catch(() => {});
+  try {
+    await target.write32(AHB_AP, DHCSR, DBGKEY);
+    await target.write32(AHB_AP, AIRCR, AIRCR_SYSRESETREQ).catch(ignoreUnanswered);
+  } catch (err) {
+    if (err instanceof DOMException) throw err;
+    throw new NotRestartedError(err);
+  }
 }

@@ -33,6 +33,10 @@ export class FakeDapTarget implements DapTransport {
   closed = false;
   resets = 0;
   erased = false;
+  /** Fault the nth reset request (1-based). */
+  faultResetAt = 0;
+  /** Fault the write that turns the RRAM controller's write mode off. */
+  faultRramcOff = false;
   /** The erase leaves the chip protected, as a failed unlock would. */
   eraseKeepsLock = false;
 
@@ -40,6 +44,7 @@ export class FakeDapTarget implements DapTransport {
   private tar = 0;
   private csw = 0;
   private rramWrites = 0;
+  private resetRequests = 0;
   private rramConfig = 0;
   private uncommitted = 0;
 
@@ -183,12 +188,14 @@ export class FakeDapTarget implements DapTransport {
       return;
     }
     if (address === AIRCR) {
+      if (++this.resetRequests === this.faultResetAt) throw new Fault();
       this.log.push("reset");
       return;
     }
     if (address === RRAMC + 0x500) {
       if (value === 0 && this.uncommitted > 0)
         throw new Error("write buffer not committed");
+      if (value === 0 && this.faultRramcOff) throw new Fault();
       this.rramConfig = value;
       return;
     }

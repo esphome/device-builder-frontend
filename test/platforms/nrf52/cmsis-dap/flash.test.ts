@@ -16,6 +16,7 @@ const SEGMENTS = [{ address: 0, data: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]) }
 interface FakeUsbOptions {
   vendorOnly?: boolean;
   openError?: Error;
+  claimError?: Error;
   /** The device drops off the bus at the first command of this id. */
   lostOn?: number;
 }
@@ -50,7 +51,9 @@ function fakeUsb(target: FakeDapTarget, opts: FakeUsbOptions = {}) {
     }),
     close: vi.fn(async () => {}),
     selectConfiguration: vi.fn(),
-    claimInterface: vi.fn(async () => {}),
+    claimInterface: vi.fn(async () => {
+      if (opts.claimError) throw opts.claimError;
+    }),
     releaseInterface: vi.fn(async () => {}),
     transferOut: vi.fn(async (_ep: number, data: Uint8Array) => {
       if (data[0] === opts.lostOn) throw new DOMException("gone", "NetworkError");
@@ -170,7 +173,15 @@ describe("flashCmsisDap", () => {
       { openError: new DOMException("Access denied.", "SecurityError") },
       undefined,
     ],
+    [
+      "access-denied",
+      { claimError: new DOMException("Unable to claim interface.", "NetworkError") },
+      undefined,
+    ],
     ["wrong-chip", {}, (t: FakeDapTarget) => (t.part = 0x1234)],
+    // The halt's reset request is the first; the restart's the second.
+    ["not-restarted", {}, (t: FakeDapTarget) => (t.faultResetAt = 2)],
+    ["flash", {}, (t: FakeDapTarget) => (t.faultRramcOff = true)],
     ["protected", {}, (t: FakeDapTarget) => (t.locked = true)],
     ["device-lost", { lostOn: 0x06 }, undefined],
   ] as const)("names a %s failure", async (kind, opts, tweak) => {

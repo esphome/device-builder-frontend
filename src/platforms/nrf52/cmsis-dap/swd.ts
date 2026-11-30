@@ -94,7 +94,9 @@ export class SwdTarget {
     let idr: number;
     try {
       idr = await this.wake(JTAG_TO_SWD);
-    } catch {
+    } catch (err) {
+      // A DP that ignored the JTAG-to-SWD switch answers nothing; it may be dormant.
+      if (!(err instanceof DapTransferError)) throw err;
       idr = await this.wake(DORMANT_TO_SWD);
     }
     await this.powerUp();

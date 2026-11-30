@@ -10,9 +10,10 @@ import {
 } from "./nrf54l.js";
 import { SwdTarget } from "./swd.js";
 
-export { NoDapInterfaceError } from "./dap.js";
+export { NoDapInterfaceError, ProbeInUseError } from "./dap.js";
 export {
   ImageOutOfRangeError,
+  NotRestartedError,
   ProtectedChipError,
   VerifyError,
   WrongChipError,
