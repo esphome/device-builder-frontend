@@ -24,12 +24,13 @@ import {
   FLASH_ACTION_KEY,
   FlashImageSlot,
 } from "../../platform-support.js";
-import { cmsisDapFailureCopy, flashCmsisDap } from "./flash.js";
+import { NRF54L_CHIPS } from "./chips.js";
+import { cmsisDapFailureCopy, CmsisDapFlashError, flashCmsisDap } from "./flash.js";
 import { type CmsisDapImage, parseCmsisDapImage } from "./image.js";
 
 declare module "../../platform-support.js" {
   interface BrowserFlasherSteps {
-    "nrf-cmsis-dap": "nrf-cmsis-dap-ready";
+    "nrf-cmsis-dap": "nrf-cmsis-dap-ready" | "nrf-cmsis-dap-erase";
   }
 }
 
@@ -103,7 +104,10 @@ async function startCmsisDapInstall(host: ESPHomeFirmwareInstallDialog): Promise
 }
 
 /** Pick the probe and write the image; runs from the Flash click (user gesture). */
-async function flashOverProbe(host: ESPHomeFirmwareInstallDialog): Promise<void> {
+async function flashOverProbe(
+  host: ESPHomeFirmwareInstallDialog,
+  allowErase = false
+): Promise<void> {
   const image = cmsisDapImage.get(host);
   if (!image || host._flashBusy) return;
   const device = host._device;
@@ -114,6 +118,7 @@ async function flashOverProbe(host: ESPHomeFirmwareInstallDialog): Promise<void>
   let flashed: boolean;
   try {
     flashed = await flashCmsisDap(image.segments, {
+      allowErase,
       signal: abort.signal,
       cancelled: () => !stillCurrent(),
       onLog: installLog(host, stillCurrent),
@@ -129,6 +134,11 @@ async function flashOverProbe(host: ESPHomeFirmwareInstallDialog): Promise<void>
     });
   } catch (err) {
     if (!stillCurrent()) return;
+    if (err instanceof CmsisDapFlashError && err.kind === "protected") {
+      host._step = "nrf-cmsis-dap-erase";
+      host._statusMessage = host._localize("firmware.cmsis_dap_protected_title");
+      return;
+    }
     const { title, detail } = cmsisDapFailureCopy(err, host._localize);
     host._fail(title, detail);
     return;
@@ -160,7 +170,9 @@ export const nrfCmsisDapInstall: BrowserInstall<"nrf-cmsis-dap"> = {
   id: "nrf-cmsis-dap",
   methodKey: "nrf_cmsis_dap",
   // It writes MCUboot itself; ESPHome takes a debugger for these builds only.
-  // The chip is found behind the debugger, so any nRF board is offered.
+  // The chip is found behind the debugger, so an unknown one is offered too.
+  chips: NRF54L_CHIPS.map((c) => c.mcu),
+  writesUnknownChip: true,
   bootloaders: ["mcuboot"],
   available: isWebUsbSupported,
   icon: "usb",
@@ -173,6 +185,15 @@ export const nrfCmsisDapInstall: BrowserInstall<"nrf-cmsis-dap"> = {
     "nrf-cmsis-dap-ready": {
       detailKey: "firmware.cmsis_dap_ready_desc",
       footer: () => ({ primary: { run: flashOverProbe, labelKey: FLASH_ACTION_KEY } }),
+    },
+    "nrf-cmsis-dap-erase": {
+      detailKey: "firmware.cmsis_dap_protected_desc",
+      footer: () => ({
+        primary: {
+          run: (host) => flashOverProbe(host, true),
+          labelKey: "firmware.cmsis_dap_erase_and_flash",
+        },
+      }),
     },
   },
 };

@@ -87,11 +87,21 @@ describe("cmsisDapHexFiles", () => {
 });
 
 describe("offering the CMSIS-DAP install", () => {
-  it("is offered to any nRF board built for MCUboot, ahead of everything else", () => {
-    const d = device();
-    expect(installsFor(d)).toContain(nrfCmsisDapInstall);
-    expect(installOf(platformFor(d.target_platform), d)).toBe(nrfCmsisDapInstall);
-  });
+  it.each([null, "nrf54lm20", "nrf54l15"])(
+    "is offered to an MCUboot build whose chip is %s, ahead of everything else",
+    (mcu) => {
+      const d = device({ mcu });
+      expect(installsFor(d)).toContain(nrfCmsisDapInstall);
+      expect(installOf(platformFor(d.target_platform), d)).toBe(nrfCmsisDapInstall);
+    }
+  );
+
+  it.each(["nrf52840", "nrf52832"])(
+    "is not offered to an MCUboot build on the %s",
+    (mcu) => {
+      expect(installsFor(device({ mcu }))).not.toContain(nrfCmsisDapInstall);
+    }
+  );
 
   it("is not offered to a build for another bootloader", () => {
     expect(installsFor(device({ bootloader: "adafruit" }))).not.toContain(
@@ -187,6 +197,28 @@ describe("CMSIS-DAP install", () => {
     expect(host._step).toBe("error");
     expect(host._statusMessage).toBe("firmware.cmsis_dap_access_denied");
     expect(host._errorMessage).toBe("Access denied.");
+  });
+
+  it("asks before erasing a protected chip, then flashes with the erase allowed", async () => {
+    const host = makeHost();
+    await nrfCmsisDapInstall.start(asHost(host));
+    mocks.flashCmsisDap.mockRejectedValueOnce(new CmsisDapFlashError("protected"));
+    await flash(host);
+    expect(host._step).toBe("nrf-cmsis-dap-erase");
+    expect(host._statusMessage).toBe("firmware.cmsis_dap_protected_title");
+    expect(mocks.flashCmsisDap).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ allowErase: false })
+    );
+
+    const erase = nrfCmsisDapInstall.steps["nrf-cmsis-dap-erase"].footer!().primary;
+    expect(erase.labelKey).toBe("firmware.cmsis_dap_erase_and_flash");
+    await erase.run(asHost(host));
+    expect(mocks.flashCmsisDap).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ allowErase: true })
+    );
+    expect(host._step).toBe("done");
   });
 
   it("does not report into a dialog that moved on to another device", async () => {

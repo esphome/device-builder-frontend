@@ -33,6 +33,8 @@ export class FakeDapTarget implements DapTransport {
   closed = false;
   resets = 0;
   erased = false;
+  /** The erase leaves the chip protected, as a failed unlock would. */
+  eraseKeepsLock = false;
 
   private select = 0;
   private tar = 0;
@@ -154,7 +156,7 @@ export class FakeDapTarget implements DapTransport {
         if (!read && value === 1) {
           this.mem.clear();
           this.erased = true;
-          this.locked = false;
+          this.locked = this.eraseKeepsLock;
         }
         return 0;
       case 0x08: // ERASEALLSTATUS

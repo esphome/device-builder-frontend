@@ -7,6 +7,7 @@ import "../../../components/base-dialog.js";
 import { localizeContext } from "../../../context/index.js";
 import {
   cmsisDapFailureCopy,
+  CmsisDapFlashError,
   type CmsisDapImage,
   flashCmsisDap,
   parseCmsisDapImage,
@@ -52,6 +53,8 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
   @state() private _progress = 0;
   @state() private _errorTitle = "";
   @state() private _errorDetail = "";
+  // The last write stopped at a protected chip; the user may allow the erase.
+  @state() private _protected = false;
   @state() private _fileError: FilePickerError | null = null;
   @state() private _logLines: string[] = [];
 
@@ -114,6 +117,7 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
     this._progress = 0;
     this._errorTitle = "";
     this._errorDetail = "";
+    this._protected = false;
     this._logLines = [];
   }
 
@@ -124,10 +128,11 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
     else this._image.clear();
   };
 
-  private async _install(): Promise<void> {
+  private async _install(allowErase = false): Promise<void> {
     const prepared = this._image.state;
     if (prepared.kind !== "ready" || this._state !== "idle") return;
     const image = prepared.value;
+    this._protected = false;
     this._logLines = [];
     this._state = "connecting";
     const abort = new AbortController();
@@ -136,6 +141,7 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
     try {
       // Nothing is awaited before the chooser: it needs the click's activation.
       const flashed = await flashCmsisDap(image.segments, {
+        allowErase,
         signal: abort.signal,
         cancelled: () => !current(),
         onLog: (line) => {
@@ -154,6 +160,7 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
     } catch (err) {
       if (!current()) return;
       const { title, detail } = cmsisDapFailureCopy(err, this._localize);
+      this._protected = err instanceof CmsisDapFlashError && err.kind === "protected";
       this._errorTitle = title;
       this._errorDetail = detail;
       this._state = "error";
@@ -161,6 +168,12 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
       if (current()) this._abort = null;
     }
   }
+
+  // Straight to the chooser from the click, as the Install button does.
+  private _eraseAndInstall = (): void => {
+    this._state = "idle";
+    void this._install(true);
+  };
 
   private _onAfterHide(): void {
     this.dispatchEvent(new CustomEvent("after-hide", { bubbles: true }));
@@ -218,13 +231,22 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
           <wa-button
             variant="brand"
             ?disabled=${this._image.state.kind !== "ready"}
-            @click=${this._install}
+            @click=${() => this._install()}
           >
             ${this._localize("dashboard.install")}
           </wa-button>
         `;
       case "error":
-        return renderRetryButton(this._localize, () => (this._state = "idle"));
+        return html`
+          ${renderRetryButton(this._localize, () => (this._state = "idle"))}
+          ${
+            this._protected
+              ? html`<wa-button variant="danger" @click=${this._eraseAndInstall}>
+                  ${this._localize("firmware.cmsis_dap_erase_and_flash")}
+                </wa-button>`
+              : nothing
+          }
+        `;
       case "success":
         return renderCloseButton(this._localize, this._onAfterHide);
       default:

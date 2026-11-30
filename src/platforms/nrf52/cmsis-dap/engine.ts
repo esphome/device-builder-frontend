@@ -3,6 +3,7 @@ import type { HexSegment } from "../../../util/intel-hex.js";
 import { Dap, UsbDapTransport } from "./dap.js";
 import {
   type Nrf54lFlashHooks,
+  type Nrf54lUnlock,
   prepareNrf54l,
   runNrf54l,
   writeNrf54l,
@@ -10,9 +11,14 @@ import {
 import { SwdTarget } from "./swd.js";
 
 export { NoDapInterfaceError } from "./dap.js";
-export { ImageOutOfRangeError, VerifyError, WrongChipError } from "./nrf54l.js";
+export {
+  ImageOutOfRangeError,
+  ProtectedChipError,
+  VerifyError,
+  WrongChipError,
+} from "./nrf54l.js";
 
-export interface CmsisDapFlashHooks extends Nrf54lFlashHooks {
+export interface CmsisDapFlashHooks extends Nrf54lFlashHooks, Nrf54lUnlock {
   /** The probe is claimed and the chip halted; the write is about to start. */
   onDeviceOpened?: () => void;
   /** The caller moved on: stop before writing anything. */
@@ -35,9 +41,14 @@ export async function flashOverCmsisDap(
   try {
     const packet = await dap.readPacketSize();
     log(`Opened the CMSIS-DAP probe (${packet}-byte packets)`);
-    const target = new SwdTarget(dap);
-    const chip = await prepareNrf54l(target, log);
     if (hooks.cancelled?.()) return false;
+    const target = new SwdTarget(dap);
+    const chip = await prepareNrf54l(target, log, hooks);
+    if (hooks.cancelled?.()) {
+      // Halted, with its watchdog stopped: let it run what it holds.
+      await runNrf54l(target).catch(() => {});
+      return false;
+    }
     hooks.onDeviceOpened?.();
     await writeNrf54l(target, chip, segments, hooks);
     await runNrf54l(target);

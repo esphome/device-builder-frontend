@@ -8,6 +8,7 @@ import {
   alignSegments,
   ImageOutOfRangeError,
   prepareNrf54l,
+  ProtectedChipError,
   runNrf54l,
   writeNrf54l,
   WrongChipError,
@@ -82,11 +83,25 @@ describe("nRF54LM20A through CMSIS-DAP", () => {
     fake.mem.set(0x8000, 0x12345678);
     const { target } = await setUp(fake);
     const lines: string[] = [];
-    await prepareNrf54l(target, (l) => lines.push(l));
+    const onErase = vi.fn();
+    await prepareNrf54l(target, (l) => lines.push(l), { allowErase: true, onErase });
+    expect(onErase).toHaveBeenCalledOnce();
     expect(fake.erased).toBe(true);
     expect(fake.resets).toBe(1);
     expect(fake.mem.has(0x8000)).toBe(false);
     expect(lines.some((l) => l.includes("APPROTECT"))).toBe(true);
+  });
+
+  it("leaves a protected chip untouched unless the erase is allowed", async () => {
+    const fake = new FakeDapTarget();
+    fake.locked = true;
+    fake.mem.set(0x8000, 0x12345678);
+    const { target } = await setUp(fake);
+    await expect(prepareNrf54l(target, () => {})).rejects.toBeInstanceOf(
+      ProtectedChipError
+    );
+    expect(fake.erased).toBe(false);
+    expect(fake.mem.get(0x8000)).toBe(0x12345678);
   });
 
   it("refuses a chip that is not an nRF54L", async () => {

@@ -106,5 +106,27 @@ describe("esphome-web-install-nrf-debugger-dialog", () => {
     expect((el as any)._state).toBe("error");
     expect((el as any)._errorTitle).toBe("firmware.cmsis_dap_wrong_chip");
     expect((el as any)._errorDetail).toBe("part code 0x1234");
+    expect(el.shadowRoot!.querySelectorAll(".actions wa-button")).toHaveLength(1);
+  });
+
+  it("asks before erasing a protected chip, then writes with the erase allowed", async () => {
+    const el = await mount();
+    await pick(el, MCUBOOT_HEX);
+    mocks.flashCmsisDap.mockRejectedValueOnce(new CmsisDapFlashError("protected"));
+    installButton(el).click();
+    await settle(el);
+    expect((el as any)._errorTitle).toBe("firmware.cmsis_dap_protected_title");
+    expect((el as any)._errorDetail).toBe("firmware.cmsis_dap_protected_desc");
+    expect(mocks.flashCmsisDap.mock.calls[0][1].allowErase).toBe(false);
+
+    mocks.flashCmsisDap.mockResolvedValueOnce(true);
+    const erase = el.shadowRoot!.querySelector(
+      '.actions wa-button[variant="danger"]'
+    ) as HTMLElement;
+    expect(erase.textContent?.trim()).toBe("firmware.cmsis_dap_erase_and_flash");
+    erase.click();
+    await settle(el);
+    expect(mocks.flashCmsisDap.mock.calls[1][1].allowErase).toBe(true);
+    expect((el as any)._state).toBe("success");
   });
 });

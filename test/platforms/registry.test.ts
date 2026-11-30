@@ -100,7 +100,9 @@ describe("PLATFORMS", () => {
     // chips, and every chip flasher of one with several bootloaders its
     // bootloaders (an updater goes through the firmware, not a bootloader).
     for (const each of platform.installs ?? []) {
-      expect(each.chips !== undefined).toBe(chips !== undefined);
+      // One that tells the chip apart itself may name chips on a platform that does not.
+      if (!each.writesUnknownChip)
+        expect(each.chips !== undefined).toBe(chips !== undefined);
       if (!each.component) {
         expect(each.bootloaders !== undefined).toBe(bootloaders !== undefined);
       }

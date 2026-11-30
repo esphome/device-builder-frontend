@@ -65,6 +65,22 @@ export class WrongChipError extends Error {
   }
 }
 
+/** The chip is protected (APPROTECT); only erasing all of it unlocks it. */
+export class ProtectedChipError extends Error {
+  constructor() {
+    super("The chip is protected; unlocking it erases all of it");
+    this.name = "ProtectedChipError";
+  }
+}
+
+/** What ``prepareNrf54l`` may do to a protected chip. */
+export interface Nrf54lUnlock {
+  /** Erase a protected chip to unlock it; without it the chip is left alone. */
+  allowErase?: boolean;
+  /** The erase is starting: from here the chip may be blank. */
+  onErase?: () => void;
+}
+
 /** The image puts bytes outside the chip's RRAM and UICR. */
 export class ImageOutOfRangeError extends Error {
   constructor(readonly address: number) {
@@ -141,8 +157,13 @@ const isUnlocked = async (target: SwdTarget): Promise<boolean> =>
   ((await target.readAp(AHB_AP, 0x00)) & CSW_DEVICEEN) !== 0;
 
 /** APPROTECT: erase everything through the CTRL-AP, which lifts it, then reconnect. */
-async function unlock(target: SwdTarget, log: (line: string) => void): Promise<void> {
+async function unlock(
+  target: SwdTarget,
+  log: (line: string) => void,
+  onErase: (() => void) | undefined
+): Promise<void> {
   log("The chip is protected (APPROTECT); erasing it to unlock it");
+  onErase?.();
   await target.writeAp(CTRL_AP, CTRL_AP_ERASEALL, 1);
   const status = await poll(
     () => target.readAp(CTRL_AP, CTRL_AP_ERASEALLSTATUS),
@@ -205,16 +226,21 @@ async function detectChip(target: SwdTarget): Promise<Nrf54lChip> {
 
 /**
  * Connect, unlock, halt and tell the chip apart: it is ready for its RRAM to
- * be written. Resolves to the chip found.
+ * be written. Resolves to the chip found; a protected chip throws
+ * ``ProtectedChipError``, untouched, unless ``allowErase`` is set.
  */
 export async function prepareNrf54l(
   target: SwdTarget,
-  log: (line: string) => void
+  log: (line: string) => void,
+  { allowErase = false, onErase }: Nrf54lUnlock = {}
 ): Promise<Nrf54lChip> {
   const idr = await target.connect();
   log(`Debug port ${formatAddress(idr)} is up`);
   await checkCtrlAp(target);
-  if (!(await isUnlocked(target))) await unlock(target, log);
+  if (!(await isUnlocked(target))) {
+    if (!allowErase) throw new ProtectedChipError();
+    await unlock(target, log, onErase);
+  }
   await resetAndHalt(target);
   const chip = await detectChip(target);
   log(`Halted the ${chip.name}`);

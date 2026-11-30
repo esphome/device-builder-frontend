@@ -121,6 +121,48 @@ describe("flashCmsisDap", () => {
     expect(usb.close).toHaveBeenCalled();
   });
 
+  it("erases a protected chip when allowed, then writes it", async () => {
+    const target = new FakeDapTarget();
+    target.locked = true;
+    requestDevice.mockResolvedValue(fakeUsb(target));
+    const onErase = vi.fn();
+    const flashed = await flashCmsisDap(SEGMENTS, {
+      allowErase: true,
+      onErase,
+      onProgress: () => {},
+    });
+    expect(flashed).toBe(true);
+    expect(onErase).toHaveBeenCalledOnce();
+    expect(target.bytes(0, 8)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it("names a failure after the erase began a failed flash, not a connect", async () => {
+    const target = new FakeDapTarget();
+    target.locked = true;
+    // Still protected after the erase and reset.
+    target.eraseKeepsLock = true;
+    requestDevice.mockResolvedValue(fakeUsb(target));
+    const err = await flashCmsisDap(SEGMENTS, {
+      allowErase: true,
+      onProgress: () => {},
+    }).catch((e: unknown) => e);
+    expect((err as CmsisDapFlashError).kind).toBe("flash");
+  });
+
+  it("lets a halted chip run again when the caller moved on before the write", async () => {
+    const target = new FakeDapTarget();
+    requestDevice.mockResolvedValue(fakeUsb(target));
+    let halted = false;
+    const flashed = await flashCmsisDap(SEGMENTS, {
+      onProgress: () => {},
+      onLog: (l) => (halted ||= l.startsWith("Halted")),
+      cancelled: () => halted,
+    });
+    expect(flashed).toBe(false);
+    expect(target.halted).toBe(false);
+    expect(target.bytes(0, 8)).toEqual(Array(8).fill(0xff));
+  });
+
   it.each([
     ["no-dap", { vendorOnly: false }, undefined],
     [
@@ -129,6 +171,7 @@ describe("flashCmsisDap", () => {
       undefined,
     ],
     ["wrong-chip", {}, (t: FakeDapTarget) => (t.part = 0x1234)],
+    ["protected", {}, (t: FakeDapTarget) => (t.locked = true)],
     ["device-lost", { lostOn: 0x06 }, undefined],
   ] as const)("names a %s failure", async (kind, opts, tweak) => {
     const target = new FakeDapTarget();
