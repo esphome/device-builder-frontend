@@ -28,7 +28,7 @@ function prefs(over: Partial<UserPreferences> = {}): UserPreferences {
     hide_device_builder: false,
     version_history_enabled: true,
     firmware_repository_access_enabled: false,
-    firmware_repository_authenticate_public: true,
+    firmware_repository_allow_unauthenticated: true,
     onboarding_completed_version: 2,
     ...over,
   };

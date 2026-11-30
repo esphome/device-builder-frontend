@@ -15,7 +15,7 @@ export function applyPreferences(host: ESPHomeApp, prefs: UserPreferences): void
   host._versionHistoryEnabled = prefs.version_history_enabled;
   host._firmwareRepositoryAccessEnabled = prefs.firmware_repository_access_enabled;
   host._firmwareRepositoryAuthenticatePublic =
-    prefs.firmware_repository_authenticate_public;
+    prefs.firmware_repository_allow_unauthenticated;
 }
 
 export async function loadOnboardingState(host: ESPHomeApp): Promise<void> {

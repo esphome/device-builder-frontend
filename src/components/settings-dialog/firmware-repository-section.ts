@@ -33,7 +33,7 @@ export class ESPHomeSettingsFirmwareRepository extends LitElement {
 
   @consume({ context: firmwareRepositoryAuthenticatePublicContext, subscribe: true })
   @state()
-  private _authenticatePublic = true;
+  private _authenticatePublic = false;
 
   @state()
   private _tokens: FirmwareRepositoryAccessToken[] = [];

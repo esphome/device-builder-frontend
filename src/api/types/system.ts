@@ -124,7 +124,7 @@ export interface UserPreferences {
   /** Expose the firmware repository update endpoints. */
   firmware_repository_access_enabled: boolean;
   /** Keep public update endpoints open instead of requiring an allowlisted token. */
-  firmware_repository_authenticate_public: boolean;
+  firmware_repository_allow_unauthenticated: boolean;
   /** Highest onboarding-flow version the user has acknowledged.
    *  ``0`` ⇒ never gone through onboarding. The dashboard surfaces
    *  the wizard whenever this is below the server's

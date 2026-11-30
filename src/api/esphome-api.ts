@@ -1701,8 +1701,9 @@ export class ESPHomeAPI {
     file: FirmwareRepositoryFile,
     type?: FirmwareRepositoryArtifactType
   ): Promise<{ blob: Blob; filename: string }> {
-    const params = new URLSearchParams({ device, version, file });
-    if (type) params.set("type", type);
+    const requestFile =
+      type && file === "bin" ? type : type && file === "md5" ? `${type}-md5` : file;
+    const params = new URLSearchParams({ device, version, file: requestFile });
     const token = this._authToken ?? getStoredToken();
     const response = await fetch(
       `${BASE_PATH}api/firmware_repository/download?${params}`,
@@ -1712,13 +1713,14 @@ export class ESPHomeAPI {
       throw new Error(`Firmware repository download failed: ${response.status}`);
     }
 
-    const typeSuffix = type ? `-${type}` : "";
-    const fallbackExtension = file === "md5" ? "bin.md5" : file;
+    const fallbackFilename = requestFile.endsWith("-md5")
+      ? `${device}-${version}-${requestFile.slice(0, -4)}.md5`
+      : `${device}-${version}.${requestFile}`;
     return {
       blob: await response.blob(),
       filename: filenameFromContentDisposition(
         response.headers.get("Content-Disposition"),
-        `${device}-${version}${typeSuffix}.${fallbackExtension}`
+        fallbackFilename
       ),
     };
   }

@@ -184,10 +184,12 @@ export function onSetFirmwareRepositoryAuthenticatePublic(
       host._firmwareRepositoryAuthenticatePublic = v;
     },
     write: () =>
-      host._api.updatePreferences({ firmware_repository_authenticate_public: e.detail }),
+      host._api.updatePreferences({
+        firmware_repository_allow_unauthenticated: e.detail,
+      }),
     value: e.detail,
     toastKey: "settings.firmware_repository_save_failed",
-    warn: "Failed to save firmware-repository-authenticate-public:",
+    warn: "Failed to save firmware-repository-allow-unauthenticated:",
     inFlight: (active) => {
       host._prefsWritesInFlight += active ? 1 : -1;
     },

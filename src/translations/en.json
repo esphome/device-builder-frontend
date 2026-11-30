@@ -523,10 +523,6 @@
   "firmware": {
     "install_title": "Install — {name}",
     "download_title": "Download — {name}",
-    "copy_md5": "Copy MD5",
-    "download_md5": "Download .md5",
-    "md5_copied": "MD5 copied to clipboard.",
-    "md5_copy_failed": "Couldn't copy MD5.",
     "compile_continues_background": "The build keeps running in the background. Find it under Firmware tasks.",
     "download_type_factory": "Factory image",
     "download_type_factory_desc": "Full image for ESPHome Web and other flashing tools.",

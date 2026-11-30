@@ -198,7 +198,7 @@ export class ESPHomeApp extends LitElement {
   _firmwareRepositoryAccessEnabled = false;
   @provide({ context: firmwareRepositoryAuthenticatePublicContext })
   @state()
-  _firmwareRepositoryAuthenticatePublic = true;
+  _firmwareRepositoryAuthenticatePublic = false;
   // False until the subscribe snapshot delivers preferences; the dashboard
   // waits on it before honouring remote_compute_only so the accordion's
   // default section can't flip after first paint.

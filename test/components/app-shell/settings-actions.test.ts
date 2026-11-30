@@ -518,7 +518,7 @@ describe("firmware repository preferences", () => {
     expect(host._firmwareRepositoryAuthenticatePublic).toBe(false);
     await flush();
     expect(update).toHaveBeenCalledWith({
-      firmware_repository_authenticate_public: false,
+      firmware_repository_allow_unauthenticated: false,
     });
   });
 });

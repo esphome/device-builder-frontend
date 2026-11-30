@@ -2557,13 +2557,13 @@ describe("ESPHomeAPI — firmware repository", () => {
     expect(result).toEqual({ blob, filename: "kitchen-1.0.0.yaml" });
   });
 
-  it("includes the artifact type when downloading an OTA or factory file", async () => {
+  it("uses the variant endpoint when downloading an OTA or factory file", async () => {
     const api = makeApi();
     Object.assign(api, { _authToken: "stored-session-token" });
     const blob = new Blob(["factory firmware"]);
     const fetchFn = vi.fn(async () => ({
       ok: true,
-      headers: { get: () => 'attachment; filename="kitchen-1.0.0-factory.bin"' },
+      headers: { get: () => 'attachment; filename="kitchen-1.0.0.factory"' },
       blob: async () => blob,
     }));
     vi.stubGlobal("fetch", fetchFn);
@@ -2576,10 +2576,34 @@ describe("ESPHomeAPI — firmware repository", () => {
     );
 
     expect(fetchFn).toHaveBeenCalledWith(
-      "/api/firmware_repository/download?device=kitchen&version=1.0.0&file=bin&type=factory",
+      "/api/firmware_repository/download?device=kitchen&version=1.0.0&file=factory",
       { headers: { Authorization: "Bearer stored-session-token" } }
     );
-    expect(result).toEqual({ blob, filename: "kitchen-1.0.0-factory.bin" });
+    expect(result).toEqual({ blob, filename: "kitchen-1.0.0.factory" });
+  });
+
+  it("uses the variant checksum endpoint and filename", async () => {
+    const api = makeApi();
+    const blob = new Blob(["factory checksum"]);
+    const fetchFn = vi.fn(async () => ({
+      ok: true,
+      headers: { get: () => null },
+      blob: async () => blob,
+    }));
+    vi.stubGlobal("fetch", fetchFn);
+
+    const result = await api.firmwareRepositoryDownload(
+      "kitchen",
+      "1.0.0",
+      "md5",
+      "factory"
+    );
+
+    expect(fetchFn).toHaveBeenCalledWith(
+      "/api/firmware_repository/download?device=kitchen&version=1.0.0&file=factory-md5",
+      undefined
+    );
+    expect(result).toEqual({ blob, filename: "kitchen-1.0.0-factory.md5" });
   });
 
   it("lists repository records", async () => {
@@ -2674,6 +2698,7 @@ describe("ESPHomeAPI — firmware repository", () => {
       yaml: "kitchen/1.0.0.yaml",
       bin: "kitchen/1.0.0.bin",
       md5: "0123456789abcdef0123456789abcdef",
+      chip_family: "ESP32-C3",
       saved_at: "2026-11-08T00:00:00Z",
     };
     ws.receive({ message_id: sent.message_id, result: record });

@@ -22,6 +22,7 @@ export interface FirmwareRepositoryRecord {
   device: string;
   friendly_name?: string;
   esphome_name?: string;
+  chip_family?: string;
   version: string;
   compiled_at?: string | null;
   esphome_version?: string;
