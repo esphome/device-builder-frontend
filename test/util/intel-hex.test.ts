@@ -48,6 +48,20 @@ describe("parseIntelHex", () => {
     ]);
   });
 
+  it("joins a 2 MB image of 16-byte records into one segment", () => {
+    const records = 0x200000 / 16;
+    const lines: string[] = [];
+    for (let i = 0; i < records; i++) {
+      const address = i * 16;
+      if (address % 0x10000 === 0) lines.push(rec(4, 0, [0, address >>> 16]));
+      lines.push(rec(0, address & 0xffff, Array(16).fill(i & 0xff)));
+    }
+    lines.push(EOF_REC);
+    const segments = parseIntelHex(lines.join("\n"));
+    expect(segments).toHaveLength(1);
+    expect(segments[0].data.length).toBe(0x200000);
+  });
+
   it("accepts overlap that agrees and refuses overlap that does not", () => {
     const a = [rec(0, 0x10, [1, 2, 3]), EOF_REC].join("\n");
     expect(parseIntelHex(a, a)).toHaveLength(1);

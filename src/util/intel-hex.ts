@@ -111,21 +111,19 @@ function sameBytes(a: Uint8Array, aOff: number, b: Uint8Array, bOff: number, n: 
  */
 function coalesce(chunks: Chunk[]): HexSegment[] {
   const sorted = [...chunks].sort((a, b) => a.address - b.address);
-  const runs: Chunk[][] = [];
-  let runEnd = -1;
+  const runs: { chunks: Chunk[]; end: number }[] = [];
   for (const chunk of sorted) {
     const run = runs[runs.length - 1];
-    if (run && chunk.address <= runEnd) {
-      run.push(chunk);
-      runEnd = Math.max(runEnd, chunk.address + chunk.data.length);
+    const end = chunk.address + chunk.data.length;
+    if (run && chunk.address <= run.end) {
+      run.chunks.push(chunk);
+      run.end = Math.max(run.end, end);
     } else {
-      runs.push([chunk]);
-      runEnd = chunk.address + chunk.data.length;
+      runs.push({ chunks: [chunk], end });
     }
   }
-  return runs.map((run) => {
+  return runs.map(({ chunks: run, end }) => {
     const start = run[0].address;
-    const end = Math.max(...run.map((c) => c.address + c.data.length));
     const data = new Uint8Array(end - start);
     let filled = 0;
     for (const chunk of run) {
