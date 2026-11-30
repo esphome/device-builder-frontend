@@ -26,7 +26,7 @@ import { localizeContext } from "../../context/index.js";
 import { dropdownMenuStyles } from "../../styles/dropdown-menu.js";
 import { espHomeStyles } from "../../styles/shared.js";
 import { EscapeController } from "../../util/escape-controller.js";
-import { folderOf } from "../../util/file-paths.js";
+import { isNestedDevice } from "../../util/file-paths.js";
 import { fireEvent } from "../../util/fire-event.js";
 import { registerMdiIcons } from "../../util/register-icons.js";
 import { busyActionLabel } from "../../util/update-tooltip.js";
@@ -181,9 +181,9 @@ export class ESPHomeTableRowMenu extends LitElement {
 
   protected render() {
     if (!this.device || !this.position) return nothing;
-    // Rename and archive only handle top-level YAMLs for now; the backend
-    // refuses them for a device nested under ``devices/``.
-    const nested = folderOf(this.device.configuration) !== "";
+    // Rename, clone and archive only handle top-level YAMLs for now; the
+    // backend refuses them for a device nested under ``devices/``.
+    const nested = isNestedDevice(this.device.configuration);
 
     return html`
       <div
@@ -250,13 +250,17 @@ export class ESPHomeTableRowMenu extends LitElement {
                 ${this._localize("dashboard.action_rename")}
               </div>`
         }
-        <div
-          class="menu-item ${this.busy ? "menu-item--disabled" : ""}"
-          @click=${this.busy ? undefined : () => this._emit("clone-device")}
-        >
-          <wa-icon library="mdi" name="content-duplicate"></wa-icon>
-          ${this._localize("dashboard.action_clone")}
-        </div>
+        ${
+          nested
+            ? nothing
+            : html`<div
+                class="menu-item ${this.busy ? "menu-item--disabled" : ""}"
+                @click=${this.busy ? undefined : () => this._emit("clone-device")}
+              >
+                <wa-icon library="mdi" name="content-duplicate"></wa-icon>
+                ${this._localize("dashboard.action_clone")}
+              </div>`
+        }
         <div
           class="menu-item ${this.busy ? "menu-item--disabled" : ""}"
           @click=${this.busy ? undefined : () => this._emit("clean-build")}

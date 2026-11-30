@@ -9,6 +9,7 @@ import {
   isArchivedPath,
   isDevicePath,
   isHiddenPath,
+  isNestedDevice,
   isPackagePath,
   isSecretsFile,
   isSecretsLikeName,
@@ -44,7 +45,10 @@ describe("file-paths", () => {
 
   it("sends the top-level secrets file to the Secrets page, other secrets files nowhere", () => {
     expect(openTargetUrl("secrets.yaml")).toBe("/secrets");
-    expect(openTargetUrl("Secrets.YAML")).toBe("/secrets");
+    // the Secrets page edits exactly secrets.yaml; on a case-sensitive disk
+    // these are other files, so they have no target either
+    expect(openTargetUrl("Secrets.YAML")).toBeNull();
+    expect(openTargetUrl("secrets.yaml.")).toBeNull();
     // the Secrets page edits secrets.yaml only, so a .yml include has no target
     expect(openTargetUrl("secrets.yml")).toBeNull();
     expect(openTargetUrl("Secrets.YML")).toBeNull();
@@ -200,5 +204,11 @@ describe("file-paths", () => {
     ["common/devices/x.yaml", null],
   ])("newPackagePathProblem(%j) → %j", (input, expected) => {
     expect(newPackagePathProblem(input)).toBe(expected);
+  });
+
+  it("tells a device below devices/ from a top-level one", () => {
+    expect(isNestedDevice("kitchen.yaml")).toBe(false);
+    expect(isNestedDevice("devices/desk.yaml")).toBe(true);
+    expect(isNestedDevice("devices/lights/desk.yaml")).toBe(true);
   });
 });

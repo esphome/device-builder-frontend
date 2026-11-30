@@ -45,6 +45,7 @@ import { constraintMemberPaths } from "../../util/constraint-groups.js";
 import { resolveDeviceName } from "../../util/device-name.js";
 import { getErrorMessage } from "../../util/error-message.js";
 import { overlayBoardLockedPresets } from "../../util/featured-locks.js";
+import { isNestedDevice } from "../../util/file-paths.js";
 import { fireEvent } from "../../util/fire-event.js";
 import { hasMaterialValue } from "../../util/material-value.js";
 import { getIn, isPrimitiveOrNullish } from "../../util/nested-values.js";
@@ -1031,6 +1032,7 @@ export class ESPHomeConfigEntryForm extends LitElement {
       fromLine: this.fromLine,
       sectionKey: this.sectionKey,
       deviceName: resolveDeviceName(this._devices, this.configuration),
+      secretControls: !isNestedDevice(this.configuration),
       board: this.board,
       pinRegistryModes: this._pinRegistryModes.value,
       requiredOnly: this.requiredOnly,

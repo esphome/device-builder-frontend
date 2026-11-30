@@ -18,25 +18,27 @@ async function menuFor(
   });
 }
 
-describe("table-row-menu rename / archive for nested devices", () => {
-  it("offers rename and archive for a top-level device", async () => {
+describe("table-row-menu rename / clone / archive for nested devices", () => {
+  it("offers rename, clone and archive for a top-level device", async () => {
     const el = await menuFor("kitchen.yaml");
 
     expect(findMenuItem(el, "dashboard.action_rename")).toBeDefined();
+    expect(findMenuItem(el, "dashboard.action_clone")).toBeDefined();
     expect(findMenuItem(el, "dashboard.action_archive")).toBeDefined();
   });
 
-  it("hides rename and archive for a device under devices/", async () => {
+  it("hides rename, clone and archive for a device under devices/", async () => {
     const el = await menuFor("devices/lights/desk.yaml");
 
     expect(findMenuItem(el, "dashboard.action_rename")).toBeUndefined();
+    expect(findMenuItem(el, "dashboard.action_clone")).toBeUndefined();
     expect(findMenuItem(el, "dashboard.action_archive")).toBeUndefined();
-    expect(findMenuItem(el, "dashboard.action_clone")).toBeDefined();
     expect(findMenuItem(el, "dashboard.delete")).toBeDefined();
   });
 
   it.each([
     ["dashboard.action_rename", "rename-device"],
+    ["dashboard.action_clone", "clone-device"],
     ["dashboard.action_archive", "archive-device"],
   ])("%s emits %s for a top-level device", async (key, event) => {
     const el = await menuFor("kitchen.yaml");

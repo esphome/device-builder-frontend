@@ -443,6 +443,7 @@
     "archived_dialog_close": "Close",
     "labels_bulk_aria": "Labels on {count} selected",
     "archive_selected_aria": "Archive {count} selected",
+    "archive_selected_nested": "Devices in the devices folder can't be archived yet. Deselect them to archive the rest.",
     "delete_selected_aria": "Delete {count} selected",
     "update_selected_aria": "Update {count} selected",
     "compile_selected_aria": "Compile {count} selected without installing",

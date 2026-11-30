@@ -403,6 +403,11 @@ export class ESPHomeSelectBar extends LitElement {
           <button
             class="btn btn--secondary"
             aria-label=${archiveAriaLabel}
+            title=${
+              this.archiveDisabled
+                ? this._localize("dashboard.archive_selected_nested")
+                : nothing
+            }
             ?disabled=${count === 0 || this.archiveDisabled}
             @click=${() => fireEvent(this, "archive-selected")}
           >

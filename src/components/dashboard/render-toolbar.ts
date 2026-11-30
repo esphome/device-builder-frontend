@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { DashboardView } from "../../api/types/system.js";
 import type { ESPHomePageDashboard } from "../../pages/dashboard.js";
-import { folderOf } from "../../util/file-paths.js";
+import { isNestedDevice } from "../../util/file-paths.js";
 import { tourAnchor } from "../guided-tour/tour-anchor.js";
 import { renderFacets } from "./render-facets.js";
 import { renderYamlPreviewPivot } from "./render-yaml.js";
@@ -267,7 +267,7 @@ export function renderAddDeviceCard(
  *  the backend does not archive yet. */
 function hasNestedDevice(configurations: Iterable<string>): boolean {
   for (const configuration of configurations) {
-    if (folderOf(configuration) !== "") return true;
+    if (isNestedDevice(configuration)) return true;
   }
   return false;
 }

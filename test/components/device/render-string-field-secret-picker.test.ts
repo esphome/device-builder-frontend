@@ -86,6 +86,29 @@ describe("renderStringField — inline secret picker", () => {
     expect(json).not.toContain("device.value_from_secret");
   });
 
+  it("omits the picker for a device below devices/ and shows the hint instead", () => {
+    // The picker reads and writes the top-level secrets.yaml; this device's
+    // `!secret` reads the one in its own folder.
+    const ctx = makeRenderCtx(
+      { password: "!secret wifi_password" },
+      {
+        board: null,
+        overrides: {
+          sectionKey: "wifi",
+          secretControls: false,
+          emitChange: vi.fn(),
+          renderEntry: () => "<rendered>",
+        },
+      }
+    );
+    const json = serialize(
+      renderStringField(makeEntry("password"), "password", ["password"], ctx)
+    );
+    expect(json).not.toContain("esphome-secret-picker");
+    expect(json).toContain("device.value_from_secret");
+    expect(json).toContain("wifi_password");
+  });
+
   it("keeps the standalone secret hint for a non-eligible field", () => {
     const { ctx } = makeCtx("sensor", { name: "!secret some_key" });
     const json = serialize(renderStringField(makeEntry("name"), "text", ["name"], ctx));

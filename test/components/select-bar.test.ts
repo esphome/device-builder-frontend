@@ -148,5 +148,13 @@ describe("esphome-select-bar archive button", () => {
     el.archiveDisabled = true;
     await el.updateComplete;
     expect(archiveButton(el).disabled).toBe(true);
+    // A disabled button gives no reason by itself, so its tooltip says why.
+    expect(archiveButton(el).getAttribute("title")).toBe(
+      "dashboard.archive_selected_nested"
+    );
+  });
+
+  it("has no tooltip while archive is allowed", async () => {
+    expect(archiveButton(await mount()).hasAttribute("title")).toBe(false);
   });
 });

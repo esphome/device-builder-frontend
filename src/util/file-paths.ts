@@ -95,15 +95,21 @@ export function isHiddenPath(path: string): boolean {
   return path.split("/").some((p) => p.startsWith("."));
 }
 
-/** Where to open config-relative *path*: the Secrets page (which edits
- *  ``secrets.yaml``) for the top-level ``secrets.yaml``, the device editor for a device, the file editor otherwise.
- *  Null for any other secrets-like file, which the file editor refuses. */
+/** Where to open config-relative *path*: the Secrets page for exactly
+ *  ``secrets.yaml`` (the one file it edits; ``Secrets.yaml`` is another file
+ *  on a case-sensitive disk), the device editor for a device, the file editor
+ *  otherwise. Null for any other secrets-like file, which the file editor
+ *  refuses. */
 export function openTargetUrl(path: string): string | null {
-  if (isSecretsLikeName(path))
-    return !path.includes("/") && foldedFileName(path) === "secrets.yaml"
-      ? "/secrets"
-      : null;
+  if (isSecretsLikeName(path)) return path === "secrets.yaml" ? "/secrets" : null;
   return isDevicePath(path) ? deviceEditorUrl(path) : fileEditorUrl(path);
+}
+
+/** Whether device *configuration* sits below ``devices/`` rather than at the
+ *  top level. The backend doesn't rename, archive or clone such a device yet,
+ *  and its ``!secret`` values come from the ``secrets.yaml`` in its own folder. */
+export function isNestedDevice(configuration: string): boolean {
+  return folderOf(configuration) !== "";
 }
 
 /** Whether *path* lies in the top-level ``archive/`` folder (any case, as

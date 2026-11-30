@@ -388,7 +388,8 @@ export function renderStringField(
   // Inline `!secret` picker for concealed fields (password inputs) plus
   // the non-concealed exceptions in the allowlist (WiFi SSID).
   const secretEligible =
-    inputType === "password" || isSecretEligible(ctx.sectionKey, entry.key);
+    ctx.secretControls !== false &&
+    (inputType === "password" || isSecretEligible(ctx.sectionKey, entry.key));
   const selectedKey = secretRefKey(value);
   // When the field references a secret, the picker IS the field: hide the
   // (meaningless, masked) manual input and let the picker span the row.
