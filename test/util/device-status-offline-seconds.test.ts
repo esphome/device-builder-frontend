@@ -41,12 +41,17 @@ describe("hasNoNetwork", () => {
     expect(hasNoNetwork([])).toBe(false);
   });
 
-  it.each(["wifi", "ethernet", "openthread"])("is false when %s is loaded", (s) => {
-    expect(hasNoNetwork(["api", s, "logger"])).toBe(false);
+  // Each of these auto-loads ``network``, as the compiled list records.
+  it.each(["wifi", "ethernet", "openthread", "host"])("is false with %s", (s) => {
+    expect(hasNoNetwork(["api", s, "logger", "network"])).toBe(false);
   });
 
-  it("is true for a compiled list without any network component", () => {
-    expect(hasNoNetwork(["api", "logger"])).toBe(true);
+  it("is false for a host-platform device, which has no wifi/ethernet/openthread", () => {
+    expect(hasNoNetwork(["api", "host", "logger", "mdns", "network"])).toBe(false);
+  });
+
+  it("is true for a compiled list without the network component", () => {
+    expect(hasNoNetwork(["esp32", "logger", "sensor"])).toBe(true);
   });
 });
 

@@ -4,7 +4,6 @@
  */
 import type { ConfiguredDevice } from "../api/types/devices.js";
 import { DeviceState } from "../api/types/devices.js";
-import { NETWORK_SECTIONS } from "./network-sections.js";
 
 /** OFFLINE/UNKNOWN verdicts are meaningless while `name_add_mac_suffix`
  *  is set (the suffixed broadcast never matches the config); a real
@@ -14,11 +13,12 @@ export const isStatusUntracked = (
   nameAddMacSuffix: boolean
 ): boolean => nameAddMacSuffix && state !== DeviceState.ONLINE;
 
-/** True when the compiled integrations prove the config has no network
- *  component. An empty list (never compiled) proves nothing. */
+/** True when the compiled integrations prove the config has no network.
+ *  Keyed on ESPHome's ``network`` component, which wifi, ethernet,
+ *  openthread and the ``host`` platform all auto-load. An empty list
+ *  (never compiled) proves nothing. */
 export const hasNoNetwork = (loadedIntegrations: readonly string[]): boolean =>
-  loadedIntegrations.length > 0 &&
-  !NETWORK_SECTIONS.some((s) => loadedIntegrations.includes(s));
+  loadedIntegrations.length > 0 && !loadedIntegrations.includes("network");
 
 /** A device that can never be seen on the network shows no status at
  *  all; a real ONLINE verdict still wins (e.g. stale compile storage).
