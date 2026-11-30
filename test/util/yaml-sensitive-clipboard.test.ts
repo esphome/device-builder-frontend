@@ -135,6 +135,15 @@ describe("clipboard input filter (state level, no transfer token)", () => {
     expect(onUnresolved).toHaveBeenCalledTimes(1);
   });
 
+  it("reports a partial run of the placeholder and inserts it unchanged", () => {
+    const onUnresolved = vi.fn();
+    const s = mk(DOC, false, false, onUnresolved);
+    expect(inp(s, "key: \u2022\u2022\u2022\u2022\nother: 1")).toBe(
+      "key: \u2022\u2022\u2022\u2022\nother: 1"
+    );
+    expect(onUnresolved).toHaveBeenCalledTimes(1);
+  });
+
   it("tolerates a placeholder with no callback registered", () => {
     expect(inp(mk(), P)).toBe(P);
   });

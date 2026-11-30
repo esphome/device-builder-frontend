@@ -65,6 +65,15 @@ describe("yaml-editor masked paste warning", () => {
     });
   });
 
+  it("warns when only part of the placeholder is pasted", async () => {
+    const view = await mount();
+    const data = new FakeData();
+    data.setData("text/plain", "key: \u2022\u2022\u2022\u2022");
+    fire(view, "paste", data);
+    expect(view.state.doc.toString()).toContain("key: \u2022\u2022\u2022\u2022");
+    expect(toastWarning).toHaveBeenCalledTimes(1);
+  });
+
   it("stays quiet when copy/paste restores the original", async () => {
     const view = await mount();
     const from = DOC.indexOf("hunter2");

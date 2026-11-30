@@ -14,9 +14,12 @@ import {
   isBuiltinSensitiveKey,
 } from "./yaml-sensitive-scan.js";
 
+// The single mask character (U+2022).
+export const MASK_CHAR = "•";
+
 // UI surfaces (search labels, snippets) show a full row of dots so a
 // masked value reads unmistakably as a mask.
-export const MASK_PLACEHOLDER = "••••••••";
+export const MASK_PLACEHOLDER = MASK_CHAR.repeat(8);
 
 // Size-budgeted outputs (the crash report's prefilled issue URL) get a
 // single dot: every masked character costs 9 encoded chars there.

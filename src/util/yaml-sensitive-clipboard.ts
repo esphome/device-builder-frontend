@@ -31,8 +31,9 @@
  * (`effectAllowed` is untouched by `clearData`). Paste / drop
  * listeners are capture-phase (before CodeMirror) because the input
  * filter runs synchronously inside its handler. Text that still holds
- * the placeholder after the restore attempt is reported through
- * `onUnresolvedPlaceholder`.
+ * a mask bullet after the restore attempt (the placeholder, or a
+ * partial copy of it) is reported through `onUnresolvedPlaceholder`;
+ * a real value that contains a bullet triggers a harmless warning.
  *
  * Linewise caveat: CodeMirror decides whether a paste is linewise
  * by comparing the text AFTER the input filter with its own record of
@@ -44,7 +45,7 @@
 import { type EditorState, type Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin } from "@codemirror/view";
 import { transferState } from "./yaml-sensitive-clipboard-store.js";
-import { MASK_PLACEHOLDER } from "./yaml-sensitive-redact.js";
+import { MASK_CHAR, MASK_PLACEHOLDER } from "./yaml-sensitive-redact.js";
 
 interface Span {
   from: number;
@@ -117,7 +118,10 @@ function inputFilter(text: string, onUnresolved: (() => void) | undefined): stri
   transferState.incoming = null;
   const restored =
     record && text.replace(/\r\n?/g, "\n") === record.redacted ? record.original : text;
-  if (restored.includes(MASK_PLACEHOLDER)) onUnresolved?.();
+  // Any single bullet, not just the full placeholder: the diff view
+  // renders the placeholder as selectable text, so a partial copy of
+  // it must warn too. A real value containing a bullet warns harmlessly.
+  if (restored.includes(MASK_CHAR)) onUnresolved?.();
   return restored;
 }
 

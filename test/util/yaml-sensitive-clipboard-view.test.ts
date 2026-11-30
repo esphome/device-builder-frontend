@@ -223,6 +223,23 @@ describe("transfer token matching", () => {
     expect(onUnresolved).toHaveBeenCalledTimes(1);
   });
 
+  it("a partial run of bullets warns and is inserted unchanged", () => {
+    const onUnresolved = vi.fn();
+    const v = mount(false, { onUnresolved });
+    select(v, 0, 0);
+    fire(v, "paste", pasteText("a: \u2022\u2022\u2022\u2022\n"));
+    expect(v.state.doc.toString()).toBe(`a: \u2022\u2022\u2022\u2022\n${DOC}`);
+    expect(onUnresolved).toHaveBeenCalledTimes(1);
+  });
+
+  it("a paste with no bullet does not warn", () => {
+    const onUnresolved = vi.fn();
+    const v = mount(false, { onUnresolved });
+    select(v, 0, 0);
+    fire(v, "paste", pasteText("plain: 1\n"));
+    expect(onUnresolved).not.toHaveBeenCalled();
+  });
+
   it("an unknown token does not restore either", () => {
     const onUnresolved = vi.fn();
     const v = mount(false, { onUnresolved });
