@@ -53,8 +53,8 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
   @state() private _progress = 0;
   @state() private _errorTitle = "";
   @state() private _errorDetail = "";
-  // The last write stopped at a protected chip; the user may allow the erase.
-  @state() private _protected = false;
+  // The probe of a protected chip the last write stopped at; the user may allow the erase on it.
+  @state() private _protectedProbe: USBDevice | null = null;
   @state() private _fileError: FilePickerError | null = null;
   @state() private _logLines: string[] = [];
 
@@ -117,7 +117,7 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
     this._progress = 0;
     this._errorTitle = "";
     this._errorDetail = "";
-    this._protected = false;
+    this._protectedProbe = null;
     this._logLines = [];
   }
 
@@ -132,7 +132,9 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
     const prepared = this._image.state;
     if (prepared.kind !== "ready" || this._state !== "idle") return;
     const image = prepared.value;
-    this._protected = false;
+    const probe = allowErase ? this._protectedProbe : null;
+    if (allowErase && !probe) return;
+    this._protectedProbe = null;
     this._logLines = [];
     this._state = "connecting";
     const abort = new AbortController();
@@ -141,6 +143,7 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
     try {
       // Nothing is awaited before the chooser: it needs the click's activation.
       const flashed = await flashCmsisDap(image.segments, {
+        probe: probe ?? undefined,
         allowErase,
         signal: abort.signal,
         cancelled: () => !current(),
@@ -160,7 +163,10 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
     } catch (err) {
       if (!current()) return;
       const { title, detail } = cmsisDapFailureCopy(err, this._localize);
-      this._protected = err instanceof CmsisDapFlashError && err.kind === "protected";
+      this._protectedProbe =
+        err instanceof CmsisDapFlashError && err.kind === "protected"
+          ? (err.probe ?? null)
+          : null;
       this._errorTitle = title;
       this._errorDetail = detail;
       this._state = "error";
@@ -240,7 +246,7 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
         return html`
           ${renderRetryButton(this._localize, () => (this._state = "idle"))}
           ${
-            this._protected
+            this._protectedProbe
               ? html`<wa-button variant="danger" @click=${this._eraseAndInstall}>
                   ${this._localize("firmware.cmsis_dap_erase_and_flash")}
                 </wa-button>`

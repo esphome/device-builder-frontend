@@ -28,7 +28,9 @@ export class CmsisDapFlashError extends Error {
   constructor(
     readonly kind: CmsisDapFailure,
     // Error.cause needs lib ES2022; the field is declared here instead.
-    readonly cause?: unknown
+    readonly cause?: unknown,
+    /** The probe a ``protected`` chip sits behind, for the erase the user may allow. */
+    readonly probe?: USBDevice
   ) {
     super(`CMSIS-DAP flash failed (${kind})`);
     this.name = "CmsisDapFlashError";
@@ -52,18 +54,18 @@ function failureKind(engine: Engine, err: unknown, opened: boolean): CmsisDapFai
 }
 
 /**
- * Pick the debugger, write ``segments`` into the chip found behind it and start the
- * firmware. False when the chooser was dismissed or the caller moved on.
- * Throws ``CmsisDapFlashError``.
+ * Pick the debugger, or use ``probe``, write ``segments`` into the chip found
+ * behind it and start the firmware. False when the chooser was dismissed or
+ * the caller moved on. Throws ``CmsisDapFlashError``.
  */
 export async function flashCmsisDap(
   segments: readonly HexSegment[],
-  hooks: CmsisDapFlashHooks
+  hooks: CmsisDapFlashHooks & { probe?: USBDevice }
 ): Promise<boolean> {
   const cancelled = hooks.cancelled ?? (() => false);
   let usb: USBDevice | null;
   try {
-    usb = await requestCmsisDapProbe();
+    usb = hooks.probe ?? (await requestCmsisDapProbe());
   } catch (err) {
     throw new CmsisDapFlashError("connect", err);
   }
@@ -87,7 +89,8 @@ export async function flashCmsisDap(
       },
     });
   } catch (err) {
-    throw new CmsisDapFlashError(failureKind(engine, err, opened), err);
+    const kind = failureKind(engine, err, opened);
+    throw new CmsisDapFlashError(kind, err, kind === "protected" ? usb : undefined);
   }
 }
 

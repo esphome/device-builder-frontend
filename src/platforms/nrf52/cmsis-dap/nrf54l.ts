@@ -93,12 +93,14 @@ export class ProtectedChipError extends Error {
   }
 }
 
-/** What ``prepareNrf54l`` may do to a protected chip. */
+/** What ``connectNrf54l`` may do to a protected chip. */
 export interface Nrf54lUnlock {
   /** Erase a protected chip to unlock it; without it the chip is left alone. */
   allowErase?: boolean;
   /** The erase is starting: from here the chip may be blank. */
   onErase?: () => void;
+  /** The caller moved on: checked right before the erase. */
+  cancelled?: () => boolean;
 }
 
 /** The image puts bytes outside the chip's RRAM and UICR. */
@@ -118,28 +120,49 @@ export class VerifyError extends Error {
 }
 
 /**
- * Word-aligned copies of ``segments``: a segment that starts or ends inside a
- * word takes the bytes around it from ``current``, so only the image's bytes
- * change.
+ * Word-aligned copies of ``segments``: ranges that share a word are written
+ * as one, and a word the image only partly covers takes its other bytes from
+ * ``current``, so only the image's bytes change.
  */
 export async function alignSegments(
   segments: readonly HexSegment[],
   current: (address: number) => Promise<number>
 ): Promise<{ address: number; words: Uint32Array }[]> {
-  const out: { address: number; words: Uint32Array }[] = [];
-  for (const seg of segments) {
+  const groups: { start: number; end: number; segments: HexSegment[] }[] = [];
+  for (const seg of [...segments].sort((a, b) => a.address - b.address)) {
     const start = seg.address & ~3;
     const end = (seg.address + seg.data.length + 3) & ~3;
-    const bytes = new Uint8Array(end - start);
-    const view = new DataView(bytes.buffer);
-    if (start !== seg.address) view.setUint32(0, await current(start), true);
-    if (end !== seg.address + seg.data.length) {
-      view.setUint32(bytes.length - 4, await current(end - 4), true);
+    const last = groups[groups.length - 1];
+    if (last && start < last.end) {
+      last.end = Math.max(last.end, end);
+      last.segments.push(seg);
+    } else {
+      groups.push({ start, end, segments: [seg] });
     }
-    bytes.set(seg.data, seg.address - start);
+  }
+  const out: { address: number; words: Uint32Array }[] = [];
+  for (const group of groups) {
+    const bytes = new Uint8Array(group.end - group.start);
+    const covered = new Uint8Array(bytes.length);
+    for (const seg of group.segments) {
+      bytes.set(seg.data, seg.address - group.start);
+      covered.fill(
+        1,
+        seg.address - group.start,
+        seg.address - group.start + seg.data.length
+      );
+    }
+    const view = new DataView(bytes.buffer);
+    for (let at = 0; at < bytes.length; at += 4) {
+      if (covered[at] & covered[at + 1] & covered[at + 2] & covered[at + 3]) continue;
+      const word = await current(group.start + at);
+      for (let i = 0; i < 4; i++) {
+        if (!covered[at + i]) bytes[at + i] = (word >>> (i * 8)) & 0xff;
+      }
+    }
     const words = new Uint32Array(bytes.length / 4);
     for (let i = 0; i < words.length; i++) words[i] = view.getUint32(i * 4, true);
-    out.push({ address: start, words });
+    out.push({ address: group.start, words });
   }
   return out;
 }
@@ -255,27 +278,36 @@ async function detectChip(target: SwdTarget): Promise<Nrf54lChip> {
 }
 
 /**
- * Connect, unlock, halt and tell the chip apart: it is ready for its RRAM to
- * be written. Resolves to the chip found; a protected chip throws
- * ``ProtectedChipError``, untouched, unless ``allowErase`` is set.
+ * Connect, unlock and tell the chip apart, leaving it running. A protected
+ * chip throws ``ProtectedChipError``, untouched, unless ``allowErase`` is set;
+ * null when the caller moved on before the erase.
  */
-export async function prepareNrf54l(
+export async function connectNrf54l(
   target: SwdTarget,
   log: (line: string) => void,
-  { allowErase = false, onErase }: Nrf54lUnlock = {}
-): Promise<Nrf54lChip> {
+  { allowErase = false, onErase, cancelled }: Nrf54lUnlock = {}
+): Promise<Nrf54lChip | null> {
   const idr = await target.connect();
   log(`Debug port ${formatAddress(idr)} is up`);
   await checkCtrlAp(target);
   if (!(await isUnlocked(target))) {
     if (!allowErase) throw new ProtectedChipError();
+    if (cancelled?.()) return null;
     await unlock(target, log, onErase);
   }
-  await resetAndHalt(target, log);
   const chip = await detectChip(target);
-  log(`Halted the ${chip.name}`);
-  await stopWatchdog(target);
+  log(`Found the ${chip.name}`);
   return chip;
+}
+
+/** Halt the core at reset and stop the watchdog: RRAM can be written. */
+export async function haltNrf54l(
+  target: SwdTarget,
+  log: (line: string) => void
+): Promise<void> {
+  await resetAndHalt(target, log);
+  log("Halted the core");
+  await stopWatchdog(target);
 }
 
 /** Write ``segments`` into RRAM, read them back and start the new firmware. */
@@ -288,6 +320,7 @@ export async function writeNrf54l(
   const log = hooks.onLog ?? (() => {});
   const outside = outOfRange(chip, segments);
   if (outside) throw new ImageOutOfRangeError(outside.address);
+  throwIfAborted(hooks.signal);
 
   const rramc = chip.rramcBase;
   const ready = () =>
@@ -334,13 +367,17 @@ export async function writeNrf54l(
 }
 
 /**
- * Let the core go and reset it into the new firmware. A refused write throws
+ * Reset the chip into the new firmware: reset while halted, so nothing runs
+ * from before the reset, then let the core go. A refused write throws
  * ``NotRestartedError``; a lost USB device throws as it is.
  */
-export async function runNrf54l(target: SwdTarget): Promise<void> {
+export async function runNrf54l(
+  target: SwdTarget,
+  log: (line: string) => void
+): Promise<void> {
   try {
+    await resetAndHalt(target, log);
     await target.write32(AHB_AP, DHCSR, DBGKEY);
-    await target.write32(AHB_AP, AIRCR, AIRCR_SYSRESETREQ).catch(ignoreUnanswered);
   } catch (err) {
     if (err instanceof DOMException) throw err;
     throw new NotRestartedError(err);

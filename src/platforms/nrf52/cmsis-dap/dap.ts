@@ -272,6 +272,30 @@ export class NoDapInterfaceError extends DapError {
 
 // Large enough for any probe's packet; the read ends at the short packet.
 const READ_LENGTH = 1024;
+// A probe answers each command within milliseconds; one that does not has hung.
+const COMMAND_TIMEOUT_MS = 5000;
+const CLOSE_TIMEOUT_MS = 2000;
+
+/** ``work``, or a ``DapError`` once ``ms`` pass, after ``onTimeout`` runs. */
+async function within<T>(
+  work: Promise<T>,
+  ms: number,
+  what: string,
+  onTimeout: () => void
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      onTimeout();
+      reject(new DapError(`The debugger did not answer ${what} in time`));
+    }, ms);
+  });
+  try {
+    return await Promise.race([work, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** CMSIS-DAP v2: a command is one bulk OUT transfer, its response one bulk IN. */
 export class UsbDapTransport implements DapTransport {
@@ -296,7 +320,19 @@ export class UsbDapTransport implements DapTransport {
     }
   }
 
-  async exchange(command: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
+  /** One command and its answer; a probe that stops answering is closed. */
+  exchange(command: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
+    return within(this.send(command), COMMAND_TIMEOUT_MS, "a command", () =>
+      this.abort()
+    );
+  }
+
+  /** Close the device, which ends any transfer still pending on it. */
+  abort(): void {
+    this.device.close().catch(() => {});
+  }
+
+  private async send(command: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
     const out = await this.device.transferOut(this.ep.epOut, command);
     if (out.status !== "ok") throw new DapError(`USB write ${out.status}`);
     const res = await this.device.transferIn(this.ep.epIn, READ_LENGTH);
@@ -305,7 +341,10 @@ export class UsbDapTransport implements DapTransport {
   }
 
   async close(): Promise<void> {
-    await this.device.releaseInterface(this.ep.iface).catch(() => {});
-    await this.device.close();
+    const release = async () => {
+      await this.device.releaseInterface(this.ep.iface).catch(() => {});
+      await this.device.close();
+    };
+    await within(release(), CLOSE_TIMEOUT_MS, "the close", () => this.abort());
   }
 }

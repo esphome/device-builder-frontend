@@ -17,6 +17,8 @@ interface FakeUsbOptions {
   vendorOnly?: boolean;
   openError?: Error;
   claimError?: Error;
+  /** The probe stops answering at the first command of this id. */
+  hangOn?: number;
   /** The device drops off the bus at the first command of this id. */
   lostOn?: number;
 }
@@ -24,6 +26,7 @@ interface FakeUsbOptions {
 /** A USBDevice with the CMSIS-DAP v2 interface, answering from ``target``. */
 function fakeUsb(target: FakeDapTarget, opts: FakeUsbOptions = {}) {
   let pending: Promise<Uint8Array> | null = null;
+  let hung = false;
   const bulk = (direction: "in" | "out", endpointNumber: number) => ({
     type: "bulk",
     direction,
@@ -57,10 +60,12 @@ function fakeUsb(target: FakeDapTarget, opts: FakeUsbOptions = {}) {
     releaseInterface: vi.fn(async () => {}),
     transferOut: vi.fn(async (_ep: number, data: Uint8Array) => {
       if (data[0] === opts.lostOn) throw new DOMException("gone", "NetworkError");
+      if (data[0] === opts.hangOn) hung = true;
       pending = target.exchange(data);
       return { status: "ok", bytesWritten: data.length };
     }),
     transferIn: vi.fn(async () => {
+      if (hung) return new Promise<never>(() => {});
       const bytes = await pending!;
       return { status: "ok", data: new DataView(bytes.buffer) };
     }),
@@ -122,6 +127,62 @@ describe("flashCmsisDap", () => {
     expect(flashed).toBe(false);
     expect(target.bytes(0, 8)).toEqual(Array(8).fill(0xff));
     expect(usb.close).toHaveBeenCalled();
+  });
+
+  it("hands back the probe of a protected chip, and writes through a given probe", async () => {
+    const target = new FakeDapTarget();
+    target.locked = true;
+    const usb = fakeUsb(target);
+    requestDevice.mockResolvedValue(usb);
+    const err = await flashCmsisDap(SEGMENTS, { onProgress: () => {} }).catch(
+      (e: unknown) => e
+    );
+    expect((err as CmsisDapFlashError).probe).toBe(usb);
+
+    requestDevice.mockClear();
+    const flashed = await flashCmsisDap(SEGMENTS, {
+      probe: (err as CmsisDapFlashError).probe,
+      allowErase: true,
+      onProgress: () => {},
+    });
+    expect(flashed).toBe(true);
+    expect(requestDevice).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a chip the build is not for", "nrf54l15", {}, "wrong-chip"],
+    ["an image the chip found cannot hold", null, { part: 0x00054b15 }, "image"],
+  ] as const)(
+    "refuses %s without halting it",
+    async (_what, expectedMcu, tweak, kind) => {
+      const target = Object.assign(new FakeDapTarget(), tweak);
+      requestDevice.mockResolvedValue(fakeUsb(target));
+      const segments = [{ address: 0x180000, data: new Uint8Array([1, 2, 3, 4]) }];
+      const err = await flashCmsisDap(segments, {
+        expectedMcu,
+        onProgress: () => {},
+      }).catch((e: unknown) => e);
+      expect((err as CmsisDapFlashError).kind).toBe(kind);
+      expect(target.log).not.toContain("halt");
+    }
+  );
+
+  it("closes a probe that stops answering instead of waiting on it", async () => {
+    vi.useFakeTimers();
+    try {
+      const usb = fakeUsb(new FakeDapTarget(), { hangOn: 0x02 });
+      requestDevice.mockResolvedValue(usb);
+      const result = flashCmsisDap(SEGMENTS, { onProgress: () => {} }).catch(
+        (e: unknown) => e
+      );
+      await vi.advanceTimersByTimeAsync(20_000);
+      const err = await result;
+      expect(err).toBeInstanceOf(CmsisDapFlashError);
+      expect(String((err as CmsisDapFlashError).cause)).toMatch(/did not answer/);
+      expect(usb.close).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("erases a protected chip when allowed, then writes it", async () => {

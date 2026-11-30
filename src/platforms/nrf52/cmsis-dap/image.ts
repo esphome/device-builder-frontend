@@ -1,12 +1,15 @@
 /**
  * The image a CMSIS-DAP debugger writes: one or more hex files. Which chip it
- * goes to, and so whether it fits, is known once the debugger is connected.
+ * goes to is known once the debugger is connected; one that fits no chip the
+ * flasher writes is refused here, before anything is erased.
  */
+import { formatAddress } from "../../../util/flash-log.js";
 import {
   type HexSegment,
   IntelHexError,
   parseIntelHex,
 } from "../../../util/intel-hex.js";
+import { NRF54L_CHIPS, outOfRange } from "./chips.js";
 
 export interface CmsisDapImage {
   segments: HexSegment[];
@@ -22,10 +25,19 @@ export interface CmsisDapImageFailure {
 export function parseCmsisDapImage(
   texts: string[]
 ): CmsisDapImage | CmsisDapImageFailure {
+  let segments: HexSegment[];
   try {
-    return { segments: parseIntelHex(...texts) };
+    segments = parseIntelHex(...texts);
   } catch (err) {
     if (!(err instanceof IntelHexError)) throw err;
     return { key: "firmware.cmsis_dap_bad_image", detail: err.message };
   }
+  const outside = NRF54L_CHIPS.map((chip) => outOfRange(chip, segments));
+  if (outside.every((s) => s !== undefined)) {
+    return {
+      key: "firmware.cmsis_dap_bad_image",
+      detail: `The image writes outside the chip's memory, at ${formatAddress(outside[0]!.address)}`,
+    };
+  }
+  return { segments };
 }

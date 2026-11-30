@@ -112,7 +112,10 @@ describe("esphome-web-install-nrf-debugger-dialog", () => {
   it("asks before erasing a protected chip, then writes with the erase allowed", async () => {
     const el = await mount();
     await pick(el, MCUBOOT_HEX);
-    mocks.flashCmsisDap.mockRejectedValueOnce(new CmsisDapFlashError("protected"));
+    const probe = {} as USBDevice;
+    mocks.flashCmsisDap.mockRejectedValueOnce(
+      new CmsisDapFlashError("protected", undefined, probe)
+    );
     installButton(el).click();
     await settle(el);
     expect((el as any)._errorTitle).toBe("firmware.cmsis_dap_protected_title");
@@ -126,7 +129,10 @@ describe("esphome-web-install-nrf-debugger-dialog", () => {
     expect(erase.textContent?.trim()).toBe("firmware.cmsis_dap_erase_and_flash");
     erase.click();
     await settle(el);
-    expect(mocks.flashCmsisDap.mock.calls[1][1].allowErase).toBe(true);
+    expect(mocks.flashCmsisDap.mock.calls[1][1]).toMatchObject({
+      allowErase: true,
+      probe,
+    });
     expect((el as any)._state).toBe("success");
   });
 });

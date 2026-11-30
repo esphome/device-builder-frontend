@@ -16,7 +16,7 @@ import type { ConfiguredDevice } from "../../../../src/api/types/devices.js";
 import { CmsisDapFlashError } from "../../../../src/platforms/nrf52/cmsis-dap/flash.js";
 import type { CmsisDapImage } from "../../../../src/platforms/nrf52/cmsis-dap/image.js";
 import {
-  cmsisDapHexFiles,
+  appNeedsMcuboot,
   nrfCmsisDapInstall,
 } from "../../../../src/platforms/nrf52/cmsis-dap/install.js";
 import {
@@ -31,6 +31,8 @@ import {
 } from "../../../components/firmware-install-dialog/_flash-host.js";
 
 const HEX = ":0400000001020304F2\n:00000001FF\n";
+// The same four bytes at 0x10000: an app linked into an MCUboot slot.
+const SLOT_HEX = ":020000040001F9\n:0400000001020304F2\n:00000001FF\n";
 const encode = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
 
 const device = (over: Partial<ConfiguredDevice> = {}) =>
@@ -60,29 +62,13 @@ beforeEach(() => {
   mocks.flashCmsisDap.mockResolvedValue(true);
 });
 
-describe("cmsisDapHexFiles", () => {
-  const files = (listed: string[], platforms: string[] = []) =>
-    cmsisDapHexFiles(
-      listed.map((f) => bin(f)),
-      { loaded_platforms: platforms }
-    );
-
-  it("takes merged.hex from an SDK that still makes it", () => {
-    expect(
-      files(["zephyr/merged.hex", "zephyr/zephyr.hex"], ["ota.zephyr_mcumgr"])
-    ).toEqual(["zephyr/merged.hex"]);
-  });
-
-  it("takes MCUboot and the signed app from a build with the mcumgr OTA", () => {
-    expect(files(["zephyr/zephyr.hex"], ["ota.zephyr_mcumgr"])).toEqual([
-      "mcuboot/zephyr/zephyr.hex",
-      "zephyr/zephyr/zephyr.signed.hex",
-    ]);
-  });
-
-  it("takes the app alone without MCUboot, and nothing from a build with no hex", () => {
-    expect(files(["zephyr/zephyr.hex"])).toEqual(["zephyr/zephyr.hex"]);
-    expect(files(["firmware.elf"])).toBeNull();
+describe("appNeedsMcuboot", () => {
+  it.each([
+    ["an app linked at 0", HEX, false],
+    ["an app linked into an MCUboot slot", SLOT_HEX, true],
+    ["a file that is not Intel HEX", "nope", false],
+  ])("is right for %s", (_what, text, needs) => {
+    expect(appNeedsMcuboot(text)).toBe(needs);
   });
 });
 
@@ -115,22 +101,68 @@ describe("offering the CMSIS-DAP install", () => {
 });
 
 describe("CMSIS-DAP install", () => {
-  it("downloads the hex images and shows the ready step", async () => {
-    const host = makeHost(device({ loaded_platforms: ["ota.zephyr_mcumgr"] }));
+  it("writes the app alone when the build linked it at 0", async () => {
+    const host = makeHost();
+    await nrfCmsisDapInstall.start(asHost(host));
+    expect(vi.mocked(host._api.firmwareDownloadBytes).mock.calls).toEqual([
+      ["xiao.yaml", "zephyr/zephyr.hex"],
+    ]);
+    expect(host._step).toBe("nrf-cmsis-dap-ready");
+  });
+
+  it("takes merged.hex from an SDK that still makes it", async () => {
+    const host = makeHost(device(), ["zephyr/merged.hex", "zephyr/zephyr.hex"]);
+    await nrfCmsisDapInstall.start(asHost(host));
+    expect(vi.mocked(host._api.firmwareDownloadBytes).mock.calls).toEqual([
+      ["xiao.yaml", "zephyr/merged.hex"],
+    ]);
+  });
+
+  it("writes MCUboot and the signed app when the build linked the app into a slot", async () => {
+    const host = makeHost();
+    const files: Record<string, string> = {
+      "zephyr/zephyr.hex": SLOT_HEX,
+      "mcuboot/zephyr/zephyr.hex": HEX,
+      "zephyr/zephyr/zephyr.signed.hex": SLOT_HEX,
+    };
+    vi.mocked(host._api.firmwareDownloadBytes).mockImplementation(async (_c, file) =>
+      encode(files[file])
+    );
     await nrfCmsisDapInstall.start(asHost(host));
 
-    expect(host._api.firmwareDownloadBytes).toHaveBeenCalledWith(
-      "xiao.yaml",
-      "mcuboot/zephyr/zephyr.hex"
-    );
-    expect(host._api.firmwareDownloadBytes).toHaveBeenCalledWith(
-      "xiao.yaml",
-      "zephyr/zephyr/zephyr.signed.hex"
-    );
+    expect(
+      vi.mocked(host._api.firmwareDownloadBytes).mock.calls.map(([, f]) => f)
+    ).toEqual([
+      "zephyr/zephyr.hex",
+      "mcuboot/zephyr/zephyr.hex",
+      "zephyr/zephyr/zephyr.signed.hex",
+    ]);
     expect(host._step).toBe("nrf-cmsis-dap-ready");
     expect(nrfCmsisDapInstall.image.get(asHost(host))).toMatchObject({
-      segments: [{ address: 0 }],
+      segments: [{ address: 0 }, { address: 0x10000 }],
     });
+  });
+
+  it("drops a download that lands after the dialog was closed", async () => {
+    const host = makeHost();
+    vi.mocked(host._api.firmwareDownloadBytes).mockImplementation(async () => {
+      host._open = false;
+      return encode(HEX);
+    });
+    await nrfCmsisDapInstall.start(asHost(host));
+    expect(host._step).not.toBe("nrf-cmsis-dap-ready");
+    expect(nrfCmsisDapInstall.image.get(asHost(host))).toBeNull();
+  });
+
+  it("fails an image that fits no chip it writes", async () => {
+    const host = makeHost(
+      device(),
+      ["zephyr/zephyr.hex"],
+      ":020000042000DA\n:0400000001020304F2\n:00000001FF\n"
+    );
+    await nrfCmsisDapInstall.start(asHost(host));
+    expect(host._statusMessage).toBe("firmware.cmsis_dap_bad_image");
+    expect(host._errorMessage).toMatch(/outside the chip's memory/);
   });
 
   it("fails a build without a hex image", async () => {
@@ -169,7 +201,7 @@ describe("CMSIS-DAP install", () => {
     const image = nrfCmsisDapInstall.image.get(asHost(host)) as CmsisDapImage;
     expect(mocks.flashCmsisDap).toHaveBeenCalledWith(
       image.segments,
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
+      expect.objectContaining({ signal: expect.any(AbortSignal), expectedMcu: null })
     );
     expect(host._log.lines).toEqual(["Halted the nRF54LM20A"]);
     expect(host._flashPercent).toBe(60);
@@ -202,7 +234,10 @@ describe("CMSIS-DAP install", () => {
   it("asks before erasing a protected chip, then flashes with the erase allowed", async () => {
     const host = makeHost();
     await nrfCmsisDapInstall.start(asHost(host));
-    mocks.flashCmsisDap.mockRejectedValueOnce(new CmsisDapFlashError("protected"));
+    const probe = {} as USBDevice;
+    mocks.flashCmsisDap.mockRejectedValueOnce(
+      new CmsisDapFlashError("protected", undefined, probe)
+    );
     await flash(host);
     expect(host._step).toBe("nrf-cmsis-dap-erase");
     expect(host._statusMessage).toBe("firmware.cmsis_dap_protected_title");
@@ -214,9 +249,10 @@ describe("CMSIS-DAP install", () => {
     const erase = nrfCmsisDapInstall.steps["nrf-cmsis-dap-erase"].footer!().primary;
     expect(erase.labelKey).toBe("firmware.cmsis_dap_erase_and_flash");
     await erase.run(asHost(host));
+    // The erase goes to the probe it was allowed for, not one picked again.
     expect(mocks.flashCmsisDap).toHaveBeenLastCalledWith(
       expect.anything(),
-      expect.objectContaining({ allowErase: true })
+      expect.objectContaining({ allowErase: true, probe })
     );
     expect(host._step).toBe("done");
   });

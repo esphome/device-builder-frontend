@@ -5,7 +5,6 @@
  * picks the debugger and writes them into whichever nRF54L it finds behind
  * it. Works whatever firmware the chip runs.
  */
-import type { ConfiguredDevice } from "../../../api/types/devices.js";
 import type { FirmwareBinary } from "../../../api/types/firmware-jobs.js";
 import type { LocalizeFunc } from "../../../common/localize.js";
 import type { ESPHomeFirmwareInstallDialog } from "../../../components/firmware-install-dialog.js";
@@ -13,8 +12,10 @@ import { installLog } from "../../../components/firmware-install-dialog/browser-
 import {
   compileOrFail,
   fetchBinaries,
+  runGuard,
 } from "../../../components/firmware-install-dialog/install-flow.js";
 import { getErrorMessage } from "../../../util/error-message.js";
+import { parseIntelHex } from "../../../util/intel-hex.js";
 import { notifyError } from "../../../util/notify.js";
 import { openFailureMessage } from "../../../util/serial-open-error.js";
 import { requestSerialPort } from "../../../util/web-serial.js";
@@ -34,9 +35,6 @@ declare module "../../platform-support.js" {
   }
 }
 
-// The ``ota:`` platform whose build chains MCUboot in front of the app.
-const MCUMGR_OTA = "ota.zephyr_mcumgr";
-
 // Paths under the build directory, as ESPHome's ``upload_using_cmsis_dap``
 // picks them. merged.hex only exists on SDKs before 3.4.0 (MCUboot and the
 // app together); a newer build is MCUboot plus the signed app, or the app
@@ -46,21 +44,41 @@ const APP_HEX = "zephyr/zephyr.hex";
 const MCUBOOT_HEX = "mcuboot/zephyr/zephyr.hex";
 const SIGNED_APP_HEX = "zephyr/zephyr/zephyr.signed.hex";
 
-/** The hex files that make up the firmware, in write order; null when the build has none. */
-export function cmsisDapHexFiles(
+/**
+ * Whether the app hex this build made is linked behind a bootloader: one
+ * that does not start at address 0 sits in an MCUboot slot, so MCUboot and the
+ * signed app are written instead. Read from the build, not from the device's
+ * metadata, which describes the compile before it.
+ */
+export function appNeedsMcuboot(appHex: string): boolean {
+  try {
+    return parseIntelHex(appHex)[0].address !== 0;
+  } catch {
+    // The parse of the image reports it.
+    return false;
+  }
+}
+
+/** The hex texts that make up the firmware, in write order; null when the build has none. */
+async function downloadHexTexts(
   binaries: readonly FirmwareBinary[],
-  device: Pick<ConfiguredDevice, "loaded_platforms">
-): string[] | null {
+  download: (file: string) => Promise<string>
+): Promise<string[] | null> {
   const listed = (file: string) => binaries.some((b) => b.file === file);
-  if (listed(MERGED_HEX)) return [MERGED_HEX];
+  if (listed(MERGED_HEX)) return [await download(MERGED_HEX)];
+  if (!listed(APP_HEX)) return null;
+  const app = await download(APP_HEX);
+  if (!appNeedsMcuboot(app)) return [app];
   // Not listed for download: the backend serves any file of the build.
-  if (device.loaded_platforms.includes(MCUMGR_OTA)) return [MCUBOOT_HEX, SIGNED_APP_HEX];
-  return listed(APP_HEX) ? [APP_HEX] : null;
+  return [await download(MCUBOOT_HEX), await download(SIGNED_APP_HEX)];
 }
 
 const cmsisDapImage = new FlashImageSlot<CmsisDapImage>();
+// The probe behind a protected chip, kept for the erase the user may allow on it.
+const protectedProbes = new WeakMap<ESPHomeFirmwareInstallDialog, USBDevice>();
 
 function showReady(host: ESPHomeFirmwareInstallDialog): void {
+  protectedProbes.delete(host);
   host._step = "nrf-cmsis-dap-ready";
   host._statusMessage = host._localize("firmware.cmsis_dap_ready_title");
 }
@@ -69,24 +87,21 @@ function showReady(host: ESPHomeFirmwareInstallDialog): void {
 async function startCmsisDapInstall(host: ESPHomeFirmwareInstallDialog): Promise<void> {
   const device = host._device;
   if (!device) return;
-  const stale = () => host._device !== device;
+  const live = runGuard(host);
+  const stale = () => !live() || host._device !== device;
   if (!(await compileOrFail(host, device.configuration)) || stale()) return;
 
   host._statusMessage = host._localize("firmware.status_downloading");
   host._step = "downloading";
   const binaries = await fetchBinaries(host, device.configuration);
   if (!binaries || stale()) return;
-  const files = cmsisDapHexFiles(binaries, device);
-  if (!files) {
-    host._fail(host._localize("firmware.cmsis_dap_no_hex"));
-    return;
-  }
-  const texts: string[] = [];
+  let texts: string[] | null;
   try {
-    for (const file of files) {
-      const bytes = await host._api.firmwareDownloadBytes(device.configuration, file);
-      texts.push(new TextDecoder().decode(bytes));
-    }
+    texts = await downloadHexTexts(binaries, async (file) =>
+      new TextDecoder().decode(
+        await host._api.firmwareDownloadBytes(device.configuration, file)
+      )
+    );
   } catch (err) {
     if (!stale()) {
       host._fail(host._localize("firmware.download_failed"), getErrorMessage(err));
@@ -94,6 +109,10 @@ async function startCmsisDapInstall(host: ESPHomeFirmwareInstallDialog): Promise
     return;
   }
   if (stale()) return;
+  if (!texts) {
+    host._fail(host._localize("firmware.cmsis_dap_no_hex"));
+    return;
+  }
   const parsed = parseCmsisDapImage(texts);
   if ("key" in parsed) {
     host._fail(host._localize(parsed.key), parsed.detail);
@@ -103,22 +122,32 @@ async function startCmsisDapInstall(host: ESPHomeFirmwareInstallDialog): Promise
   showReady(host);
 }
 
-/** Pick the probe and write the image; runs from the Flash click (user gesture). */
+/**
+ * Pick the probe and write the image; runs from the Flash click (user
+ * gesture). ``erase`` writes through the probe the erase was allowed for.
+ */
 async function flashOverProbe(
   host: ESPHomeFirmwareInstallDialog,
-  allowErase = false
+  erase = false
 ): Promise<void> {
   const image = cmsisDapImage.get(host);
   if (!image || host._flashBusy) return;
+  const probe = erase ? protectedProbes.get(host) : undefined;
+  if (erase && !probe) return;
+  protectedProbes.delete(host);
   const device = host._device;
-  const stillCurrent = () => host._device === device && cmsisDapImage.get(host) === image;
+  const live = runGuard(host);
+  const stillCurrent = () =>
+    live() && host._device === device && cmsisDapImage.get(host) === image;
   host._flashBusy = true;
   const abort = new AbortController();
   host._flashAbort = abort;
   let flashed: boolean;
   try {
     flashed = await flashCmsisDap(image.segments, {
-      allowErase,
+      probe,
+      allowErase: erase,
+      expectedMcu: device?.mcu,
       signal: abort.signal,
       cancelled: () => !stillCurrent(),
       onLog: installLog(host, stillCurrent),
@@ -134,7 +163,8 @@ async function flashOverProbe(
     });
   } catch (err) {
     if (!stillCurrent()) return;
-    if (err instanceof CmsisDapFlashError && err.kind === "protected") {
+    if (err instanceof CmsisDapFlashError && err.kind === "protected" && err.probe) {
+      protectedProbes.set(host, err.probe);
       host._step = "nrf-cmsis-dap-erase";
       host._statusMessage = host._localize("firmware.cmsis_dap_protected_title");
       return;
