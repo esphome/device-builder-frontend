@@ -44,6 +44,7 @@ import {
   localizeContext,
   resolvedComponentsContext,
   resolvedPlatformsContext,
+  secretControlsContext,
 } from "../context/index.js";
 import { loadMessageStyles } from "../styles/load-message.js";
 import { espHomeStyles } from "../styles/shared.js";
@@ -64,7 +65,7 @@ import {
 import { ConfigLoadController } from "../util/config-load-controller.js";
 import { showPendingChanges, showUpdateAvailable } from "../util/device-sync.js";
 import { deviceLayoutToPref, prefToDeviceLayout } from "../util/editor-layout.js";
-import { deviceEditorUrl } from "../util/file-paths.js";
+import { deviceEditorUrl, isNestedDevice } from "../util/file-paths.js";
 import { followActiveJob } from "../util/firmware-job-display.js";
 import { consumeJustCreated } from "../util/just-created.js";
 import { goBackOrHome, navigate, PopLeaveGuardController } from "../util/navigation.js";
@@ -209,8 +210,18 @@ export class ESPHomePageDevice extends LitElement {
   @state()
   _providedResolvedPlatforms: readonly string[] = [];
 
+  /** Whether forms on this page offer the field secret controls; see
+   *  secretControlsContext. A context, so the section form, the
+   *  add-component dialog and the automation forms all pick it up. */
+  @provide({ context: secretControlsContext })
+  @state()
+  _providedSecretControls = true;
+
   protected willUpdate(changedProperties: PropertyValues): void {
     super.willUpdate(changedProperties);
+    if (changedProperties.has("id")) {
+      this._providedSecretControls = !isNestedDevice(this.id);
+    }
     if (!changedProperties.has("_devices") && !changedProperties.has("id")) return;
     const device = this._device;
     const next = !device

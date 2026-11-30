@@ -25,6 +25,8 @@ interface NestedView {
   _confirmLeave(): Promise<boolean>;
   _onUnsavedCancel(): void;
   _onRequestOpenEditor(e: CustomEvent<{ configuration: string }>): void;
+  _providedSecretControls: boolean;
+  willUpdate(changed: Map<string, unknown>): void;
 }
 
 const NESTED = "devices/lights/desk lamp.yaml";
@@ -77,5 +79,15 @@ describe("device page with a nested configuration", () => {
     page._onRequestOpenEditor(openEditor(NESTED));
 
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  test("tells its forms to drop the top-level secret controls", () => {
+    const page = makePage();
+    page.willUpdate(new Map([["id", undefined]]));
+    expect(page._providedSecretControls).toBe(false);
+
+    page.id = "kitchen.yaml";
+    page.willUpdate(new Map([["id", NESTED]]));
+    expect(page._providedSecretControls).toBe(true);
   });
 });

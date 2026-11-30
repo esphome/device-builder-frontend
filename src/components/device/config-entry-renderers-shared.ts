@@ -420,12 +420,12 @@ export function renderStringField(
   // The API encryption key is a base64 Noise PSK — offer an inline generator so
   // the user needn't leave for the docs page to mint a valid one. Shown only
   // when the field holds nothing worth keeping, so one click can't clobber a
-  // working key, a `!secret` ref (suppressed via secretMode, where the picker
-  // owns the field), or a `${substitution}` that resolves at build time. Clear
-  // the field to deliberately rotate.
+  // working key, a `!secret` ref (whether or not the picker is offered), or a
+  // `${substitution}` that resolves at build time. Clear the field to
+  // deliberately rotate.
   const showGenerate =
     isApiEncryptionKeyField(ctx.sectionKey, path) &&
-    !secretMode &&
+    selectedKey === null &&
     !disabled &&
     !looksLikeSubstitution(value) &&
     !isValidApiEncryptionKey(value);
