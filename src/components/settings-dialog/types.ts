@@ -2,6 +2,7 @@ export type Section =
   | "appearance"
   | "firmware_repository"
   | "language"
+  | "storage"
   | "build_server"
   | "pairing_requests"
   | "build_offload";
@@ -33,6 +34,7 @@ export const SECTIONS: SectionDef[] = [
     labelKey: "settings.firmware_repository",
   },
   { id: "language", icon: "translate", labelKey: "settings.language" },
+  { id: "storage", icon: "harddisk", labelKey: "settings.storage" },
   {
     id: "build_server",
     icon: "server-network-outline",
