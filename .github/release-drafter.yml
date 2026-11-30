@@ -10,35 +10,42 @@ exclude-contributors:
 
 categories:
   - title: "⚠ Breaking changes"
-    labels:
-      - breaking-change
+    when:
+      labels:
+        - breaking-change
 
   - title: "🚀 New features"
-    labels:
-      - new-feature
-      - enhancement
+    when:
+      labels:
+        - new-feature
+        - enhancement
 
   - title: "🐛 Bug fixes"
-    labels:
-      - bugfix
+    when:
+      labels:
+        - bugfix
 
   - title: "🔄 Refactor"
-    labels:
-      - refactor
+    when:
+      labels:
+        - refactor
 
   - title: "📚 Documentation"
-    labels:
-      - docs
+    when:
+      labels:
+        - docs
 
   - title: "🧹 Maintenance"
-    labels:
-      - maintenance
+    when:
+      labels:
+        - maintenance
 
   - title: "⬆️ Dependencies / CI"
     collapse-after: 5
-    labels:
-      - dependencies
-      - ci
+    when:
+      labels:
+        - dependencies
+        - ci
 
 template: |
   $CHANGES
