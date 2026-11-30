@@ -63,6 +63,16 @@ describe("parseIntelHex", () => {
     ["a wrong length", ":0200000001FD\n:00000001FF"],
     ["a record after the end", `${EOF_REC}\n${rec(0, 0, [1])}`],
     ["an unknown record type", `${rec(7, 0, [])}\n${EOF_REC}`],
+    [
+      "a short extended linear address",
+      `${rec(4, 0, [0x01])}\n${rec(0, 0, [1])}\n${EOF_REC}`,
+    ],
+    [
+      "an empty extended segment address",
+      `${rec(2, 0, [])}\n${rec(0, 0, [1])}\n${EOF_REC}`,
+    ],
+    ["an end-of-file record with data", `${rec(0, 0, [1])}\n${rec(1, 0, [0])}`],
+    ["a short start address", `${rec(5, 0, [0, 0])}\n${rec(0, 0, [1])}\n${EOF_REC}`],
   ])("refuses %s", (_what, text) => {
     expect(() => parseIntelHex(text)).toThrow(IntelHexError);
   });

@@ -23,6 +23,15 @@ const REC_START_SEGMENT = 0x03;
 const REC_EXT_LINEAR = 0x04;
 const REC_START_LINEAR = 0x05;
 
+// Payload length of each record type other than data.
+const RECORD_LENGTHS: Readonly<Record<number, number>> = {
+  [REC_EOF]: 0,
+  [REC_EXT_SEGMENT]: 2,
+  [REC_START_SEGMENT]: 4,
+  [REC_EXT_LINEAR]: 2,
+  [REC_START_LINEAR]: 4,
+};
+
 interface Chunk {
   address: number;
   data: Uint8Array;
@@ -59,6 +68,12 @@ function readChunks(text: string): Chunk[] {
     const length = rec[0];
     const offset = (rec[1] << 8) | rec[2];
     const payload = rec.subarray(4, 4 + length);
+    const expected = RECORD_LENGTHS[rec[3]];
+    if (expected !== undefined && length !== expected) {
+      throw new IntelHexError(
+        `Line ${i + 1} has the wrong length for record type ${rec[3]}`
+      );
+    }
     switch (rec[3]) {
       case REC_DATA:
         if (length > 0) chunks.push({ address: base + offset, data: payload });

@@ -82,6 +82,14 @@ const putU32 = (buf: Uint8Array, at: number, v: number): void => {
 const getU32 = (buf: Uint8Array, at: number): number =>
   (buf[at] | (buf[at + 1] << 8) | (buf[at + 2] << 16) | (buf[at + 3] << 24)) >>> 0;
 
+/** The ``count`` words of ``response`` from byte ``at``; a short answer is a ``DapError``. */
+function getWords(response: Uint8Array, at: number, count: number): number[] {
+  if (response.length < at + count * 4) {
+    throw new DapError(`The probe sent ${response.length} bytes for ${count} words`);
+  }
+  return Array.from({ length: count }, (_, i) => getU32(response, at + i * 4));
+}
+
 /** The CMSIS-DAP command set on top of a transport. */
 export class Dap {
   /** The probe's packet size, from ``DAP_Info``; 64 until asked. */
@@ -170,7 +178,7 @@ export class Dap {
     const ack = response[2];
     if (done !== ops.length || ack !== ACK_OK) throw new DapTransferError(ack);
     const reads = ops.filter((op) => "read" in op).length;
-    return Array.from({ length: reads }, (_, i) => getU32(response, 3 + i * 4));
+    return getWords(response, 3, reads);
   }
 
   /** Words one ``DAP_TransferBlock`` carries in one packet. */
@@ -204,7 +212,7 @@ export class Dap {
     ]);
     const done = response[1] | (response[2] << 8);
     if (done !== count || response[3] !== ACK_OK) throw new DapTransferError(response[3]);
-    return Uint32Array.from({ length: count }, (_, i) => getU32(response, 4 + i * 4));
+    return Uint32Array.from(getWords(response, 4, count));
   }
 }
 
