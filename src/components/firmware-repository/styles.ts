@@ -15,6 +15,12 @@ export const firmwareRepositoryDialogStyles = css`
     gap: var(--wa-space-s);
   }
 
+  :host(:not(:first-child)) .record {
+    margin-top: var(--wa-space-m);
+    padding-top: var(--wa-space-m);
+    border-top: var(--wa-border-width-s) solid var(--wa-color-surface-border);
+  }
+
   .repository-content {
     display: grid;
     gap: var(--wa-space-s);
