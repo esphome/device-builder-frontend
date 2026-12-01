@@ -41,15 +41,17 @@ type Engine = Awaited<ReturnType<typeof loadCmsisDapEngine>>;
 
 /** ``opened``: the chip was halted for the write, or its erase began. */
 function failureKind(engine: Engine, err: unknown, opened: boolean): CmsisDapFailure {
-  // A claim another program holds fails like a lost device, so it goes first.
+  // A claim another program holds, or an open the OS refused ("NetworkError:
+  // Access denied."), fails like a lost device, so both go first.
   if (err instanceof engine.ProbeInUseError) return "access-denied";
+  if (!opened && isUsbAccessDenied(err)) return "access-denied";
   if (isUsbDeviceLost(err)) return "device-lost";
   if (err instanceof engine.NoDapInterfaceError) return "no-dap";
   if (err instanceof engine.WrongChipError) return "wrong-chip";
   if (err instanceof engine.ProtectedChipError) return "protected";
   if (err instanceof engine.NotRestartedError) return "not-restarted";
   if (err instanceof engine.ImageOutOfRangeError) return "image";
-  if (!opened) return isUsbAccessDenied(err) ? "access-denied" : "connect";
+  if (!opened) return "connect";
   return "flash";
 }
 

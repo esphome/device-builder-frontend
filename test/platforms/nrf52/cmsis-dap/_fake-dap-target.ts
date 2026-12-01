@@ -1,14 +1,16 @@
 /**
- * A CMSIS-DAP probe wired to a simulated nRF54LM20A: enough of the debug
+ * A CMSIS-DAP probe wired to a simulated nRF54L (the nRF54LM20A unless named): enough of the debug
  * port, the AHB-AP, the CTRL-AP, the core's debug registers and the RRAM
  * controller to run the engine against.
  */
+import {
+  NRF54L_CHIPS,
+  type Nrf54lChip,
+} from "../../../../src/platforms/nrf52/cmsis-dap/chips.js";
 import type { DapTransport } from "../../../../src/platforms/nrf52/cmsis-dap/dap.js";
 
 const ACK_OK = 1;
 const ACK_FAULT = 4;
-const RRAMC = 0x5004e000;
-const RRAM_SIZE = 0x1fd000;
 const DHCSR = 0xe000edf0;
 const AIRCR = 0xe000ed0c;
 
@@ -24,7 +26,9 @@ export class FakeDapTarget implements DapTransport {
   readonly mem = new Map<number, number>();
   locked = false;
   halted = false;
-  part = 0x054bc20a;
+  part: number;
+  private readonly rramc: number;
+  private readonly rramSize: number;
   ctrlApIdr = 0x32880000;
   packetSize = 64;
   /** Fail the nth RRAM write (1-based), as a lost device would. */
@@ -47,6 +51,13 @@ export class FakeDapTarget implements DapTransport {
   private resetRequests = 0;
   private rramConfig = 0;
   private uncommitted = 0;
+
+  /** A probe wired to ``chip``, the nRF54LM20A unless named. */
+  constructor(chip: Nrf54lChip = NRF54L_CHIPS[0]) {
+    this.part = chip.parts[0];
+    this.rramc = chip.rramcBase;
+    this.rramSize = chip.rramSize;
+  }
 
   async exchange(cmd: Uint8Array): Promise<Uint8Array> {
     const out: number[] = [cmd[0]];
@@ -176,7 +187,7 @@ export class FakeDapTarget implements DapTransport {
 
   private read(address: number): number {
     if (address === DHCSR) return this.halted ? 1 << 17 : 0;
-    if (address === RRAMC + 0x400) return 1;
+    if (address === this.rramc + 0x400) return 1;
     if (address === 0x00ffc31c) return this.part;
     return this.mem.get(address) ?? 0xffffffff;
   }
@@ -192,14 +203,14 @@ export class FakeDapTarget implements DapTransport {
       this.log.push("reset");
       return;
     }
-    if (address === RRAMC + 0x500) {
+    if (address === this.rramc + 0x500) {
       if (value === 0 && this.uncommitted > 0)
         throw new Error("write buffer not committed");
       if (value === 0 && this.faultRramcOff) throw new Fault();
       this.rramConfig = value;
       return;
     }
-    if (address === RRAMC + 0x008) {
+    if (address === this.rramc + 0x008) {
       this.uncommitted = 0;
       this.log.push("commit");
       return;
@@ -208,7 +219,7 @@ export class FakeDapTarget implements DapTransport {
       this.log.push("wdt-stop");
       return;
     }
-    if (address < RRAM_SIZE) {
+    if (address < this.rramSize) {
       // Unbuffered writes fault on this chip, as do writes left disabled.
       if (this.rramConfig !== 0x2001 || !this.halted) throw new Fault();
       if (++this.rramWrites === this.failRramWriteAt) throw new Fault();

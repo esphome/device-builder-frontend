@@ -152,6 +152,7 @@ async function flashOverProbe(
       cancelled: () => !stillCurrent(),
       onLog: installLog(host, stillCurrent),
       onDeviceOpened: () => {
+        if (!stillCurrent()) return;
         host._flashBusy = false;
         host._step = "flashing";
         host._statusMessage = host._localize("firmware.status_flashing");

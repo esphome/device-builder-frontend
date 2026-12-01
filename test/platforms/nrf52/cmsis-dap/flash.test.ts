@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../../../../src/util/sleep.js", () => ({ sleep: () => Promise.resolve() }));
 
 import { identityLocalize } from "../../../_dom.js";
+import { NRF54L_CHIPS } from "../../../../src/platforms/nrf52/cmsis-dap/chips.js";
 import {
   cmsisDapFailureCopy,
   CmsisDapFlashError,
@@ -150,14 +151,14 @@ describe("flashCmsisDap", () => {
   });
 
   it.each([
-    ["a chip the build is not for", "nrf54l15", {}, "wrong-chip"],
-    ["an image the chip found cannot hold", null, { part: 0x00054b15 }, "image"],
+    ["a chip the build is not for", "nrf54l15", NRF54L_CHIPS[0], 0x1000, "wrong-chip"],
+    ["an image the chip found cannot hold", null, NRF54L_CHIPS[1], 0x180000, "image"],
   ] as const)(
     "refuses %s without halting it",
-    async (_what, expectedMcu, tweak, kind) => {
-      const target = Object.assign(new FakeDapTarget(), tweak);
+    async (_what, expectedMcu, chip, address, kind) => {
+      const target = new FakeDapTarget(chip);
       requestDevice.mockResolvedValue(fakeUsb(target));
-      const segments = [{ address: 0x180000, data: new Uint8Array([1, 2, 3, 4]) }];
+      const segments = [{ address, data: new Uint8Array([1, 2, 3, 4]) }];
       const err = await flashCmsisDap(segments, {
         expectedMcu,
         onProgress: () => {},
@@ -166,6 +167,65 @@ describe("flashCmsisDap", () => {
       expect(target.log).not.toContain("halt");
     }
   );
+
+  it("refuses an image too big for the build's chip before a protected chip is erased", async () => {
+    const target = new FakeDapTarget(NRF54L_CHIPS[1]);
+    target.locked = true;
+    const usb = fakeUsb(target);
+    requestDevice.mockResolvedValue(usb);
+    const segments = [{ address: 0x180000, data: new Uint8Array([1, 2, 3, 4]) }];
+    const err = await flashCmsisDap(segments, {
+      expectedMcu: "nrf54l15",
+      allowErase: true,
+      onProgress: () => {},
+    }).catch((e: unknown) => e);
+    expect((err as CmsisDapFlashError).kind).toBe("image");
+    expect(target.erased).toBe(false);
+    expect(usb.open).not.toHaveBeenCalled();
+  });
+
+  it("does not erase a protected chip when the signal was aborted before the flash", async () => {
+    const target = new FakeDapTarget();
+    target.locked = true;
+    requestDevice.mockResolvedValue(fakeUsb(target));
+    const abort = new AbortController();
+    abort.abort();
+    const flashed = await flashCmsisDap(SEGMENTS, {
+      allowErase: true,
+      signal: abort.signal,
+      onProgress: () => {},
+    });
+    expect(flashed).toBe(false);
+    expect(target.erased).toBe(false);
+  });
+
+  it("writes and verifies an nRF54L15 through its own RRAM controller", async () => {
+    const chip = NRF54L_CHIPS[1];
+    const target = new FakeDapTarget(chip);
+    requestDevice.mockResolvedValue(fakeUsb(target));
+    // The last word below the L15's smaller RRAM end.
+    const top = chip.rramSize - 4;
+    const flashed = await flashCmsisDap(
+      [...SEGMENTS, { address: top, data: new Uint8Array([9, 8, 7, 6]) }],
+      { expectedMcu: "nrf54l15", onProgress: () => {} }
+    );
+    expect(flashed).toBe(true);
+    expect(target.bytes(0, 8)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(target.bytes(top, 4)).toEqual([9, 8, 7, 6]);
+    expect(target.log).toContain("commit");
+  });
+
+  it("names an open the OS refused as access denied, not a lost device", async () => {
+    requestDevice.mockResolvedValue(
+      fakeUsb(new FakeDapTarget(), {
+        openError: new DOMException("Access denied.", "NetworkError"),
+      })
+    );
+    const err = await flashCmsisDap(SEGMENTS, { onProgress: () => {} }).catch(
+      (e: unknown) => e
+    );
+    expect((err as CmsisDapFlashError).kind).toBe("access-denied");
+  });
 
   it("closes a probe that stops answering instead of waiting on it", async () => {
     vi.useFakeTimers();

@@ -1,6 +1,6 @@
 /** The CMSIS-DAP flash engine, loaded on demand (``loadCmsisDapEngine``). */
 import type { HexSegment } from "../../../util/intel-hex.js";
-import { outOfRange } from "./chips.js";
+import { NRF54L_CHIPS, outOfRange } from "./chips.js";
 import { Dap, UsbDapTransport } from "./dap.js";
 import {
   connectNrf54l,
@@ -43,7 +43,13 @@ export async function flashOverCmsisDap(
   hooks: CmsisDapFlashHooks
 ): Promise<boolean> {
   const log = hooks.onLog ?? (() => {});
-  const cancelled = hooks.cancelled ?? (() => false);
+  // A signal aborted before the listener below is added never fires it.
+  const cancelled = () => hooks.signal?.aborted === true || hooks.cancelled?.() === true;
+  // A build for a known chip is checked before the probe is opened, so a
+  // protected chip is never erased for an image it could not take.
+  const expected = NRF54L_CHIPS.find((c) => c.mcu === hooks.expectedMcu);
+  const tooBig = expected && outOfRange(expected, segments);
+  if (tooBig) throw new ImageOutOfRangeError(tooBig.address);
   const transport = await UsbDapTransport.open(usb);
   // Closing the device ends a transfer the abort would otherwise wait out.
   const onAbort = () => transport.abort();

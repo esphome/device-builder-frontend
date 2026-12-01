@@ -151,6 +151,7 @@ export class ESPHomeWebInstallNrfDebuggerDialog extends LitElement {
           if (current()) this._log(line);
         },
         onDeviceOpened: () => {
+          if (!current()) return;
           this._state = "flashing";
           this._progress = 0;
         },

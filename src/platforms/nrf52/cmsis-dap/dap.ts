@@ -31,7 +31,8 @@ const PROTOCOL_ERROR = 0x08;
 
 /** Moves one command packet to the probe and its response back. */
 export interface DapTransport {
-  exchange(command: Uint8Array<ArrayBuffer>): Promise<Uint8Array>;
+  /** Send ``command`` and read its answer, which is at most ``maxLength`` bytes. */
+  exchange(command: Uint8Array<ArrayBuffer>, maxLength: number): Promise<Uint8Array>;
   close(): Promise<void>;
 }
 
@@ -105,7 +106,7 @@ export class Dap {
 
   private async command(bytes: number[] | Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
     const packet = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-    const response = await this.transport.exchange(packet);
+    const response = await this.transport.exchange(packet, this.packetSize);
     if (response[0] !== packet[0]) {
       throw new DapError(
         `The probe answered command 0x${packet[0].toString(16)} with 0x${(response[0] ?? 0).toString(16)}`
@@ -270,8 +271,6 @@ export class NoDapInterfaceError extends DapError {
   }
 }
 
-// Large enough for any probe's packet; the read ends at the short packet.
-const READ_LENGTH = 1024;
 // A probe answers each command within milliseconds; one that does not has hung.
 const COMMAND_TIMEOUT_MS = 5000;
 const CLOSE_TIMEOUT_MS = 2000;
@@ -320,9 +319,13 @@ export class UsbDapTransport implements DapTransport {
     }
   }
 
-  /** One command and its answer; a probe that stops answering is closed. */
-  exchange(command: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
-    return within(this.send(command), COMMAND_TIMEOUT_MS, "a command", () =>
+  /**
+   * One command and its answer; a probe that stops answering is closed. The
+   * read asks for one packet's length, so a full-size answer with no trailing
+   * short packet still ends it.
+   */
+  exchange(command: Uint8Array<ArrayBuffer>, maxLength: number): Promise<Uint8Array> {
+    return within(this.send(command, maxLength), COMMAND_TIMEOUT_MS, "a command", () =>
       this.abort()
     );
   }
@@ -332,10 +335,13 @@ export class UsbDapTransport implements DapTransport {
     this.device.close().catch(() => {});
   }
 
-  private async send(command: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
+  private async send(
+    command: Uint8Array<ArrayBuffer>,
+    maxLength: number
+  ): Promise<Uint8Array> {
     const out = await this.device.transferOut(this.ep.epOut, command);
     if (out.status !== "ok") throw new DapError(`USB write ${out.status}`);
-    const res = await this.device.transferIn(this.ep.epIn, READ_LENGTH);
+    const res = await this.device.transferIn(this.ep.epIn, maxLength);
     if (res.status !== "ok" || !res.data) throw new DapError(`USB read ${res.status}`);
     return new Uint8Array(res.data.buffer, res.data.byteOffset, res.data.byteLength);
   }
