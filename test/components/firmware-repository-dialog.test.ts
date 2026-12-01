@@ -54,8 +54,30 @@ const saved: FirmwareRepositoryRecord = {
 async function settle(el: ESPHomeFirmwareRepositoryDialog): Promise<void> {
   await Promise.resolve();
   await el.updateComplete;
+  const form = el.shadowRoot!.querySelector("esphome-firmware-repository-save-form");
+  if (form)
+    await (form as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete;
   await Promise.resolve();
   await el.updateComplete;
+  await Promise.all(
+    Array.from(
+      el.shadowRoot!.querySelectorAll("esphome-firmware-repository-record"),
+      (record) =>
+        (record as HTMLElement & { updateComplete: Promise<boolean> }).updateComplete
+    )
+  );
+}
+
+function saveFormRoot(el: ESPHomeFirmwareRepositoryDialog): ShadowRoot {
+  return el.shadowRoot!.querySelector("esphome-firmware-repository-save-form")!
+    .shadowRoot!;
+}
+
+function recordRoots(el: ESPHomeFirmwareRepositoryDialog): ShadowRoot[] {
+  return Array.from(
+    el.shadowRoot!.querySelectorAll("esphome-firmware-repository-record"),
+    (record) => record.shadowRoot!
+  );
 }
 
 function selectArtifactMenu(
@@ -63,7 +85,9 @@ function selectArtifactMenu(
   dropdownIndex: number,
   value: string
 ): void {
-  const dropdown = el.shadowRoot!.querySelectorAll("wa-dropdown")[dropdownIndex];
+  const dropdown = recordRoots(el)[0].querySelectorAll("wa-dropdown.artifact-dropdown")[
+    dropdownIndex
+  ];
   const item = dropdown.querySelector(`wa-dropdown-item[value="${value}"]`)!;
   dropdown.dispatchEvent(
     new CustomEvent("wa-select", { bubbles: true, composed: true, detail: { item } })
@@ -94,7 +118,7 @@ describe("esphome-firmware-repository-dialog", () => {
     el.open("kitchen.yaml");
     await settle(el);
 
-    const records = Array.from(el.shadowRoot!.querySelectorAll(".record"));
+    const records = recordRoots(el);
     const first = records.find(
       (record) => record.querySelector("h3")?.textContent === "1.0.0"
     )!;
@@ -131,8 +155,8 @@ describe("esphome-firmware-repository-dialog", () => {
     el.openSave("kitchen.yaml");
     await settle(el);
     const summary =
-      el.shadowRoot!.querySelector<HTMLTextAreaElement>("#repository-summary")!;
-    const releaseUrl = el.shadowRoot!.querySelector<HTMLInputElement>(
+      saveFormRoot(el).querySelector<HTMLTextAreaElement>("#repository-summary")!;
+    const releaseUrl = saveFormRoot(el).querySelector<HTMLInputElement>(
       "#repository-release-url"
     )!;
     summary.value = "  First stable release  ";
@@ -140,9 +164,9 @@ describe("esphome-firmware-repository-dialog", () => {
     expect(summary.required).toBe(true);
     releaseUrl.value = "  https://example.com/releases/1.0.0  ";
     releaseUrl.dispatchEvent(new Event("input", { bubbles: true }));
-    el.shadowRoot!.querySelector<HTMLFormElement>(".save-form")!.dispatchEvent(
-      new Event("submit", { bubbles: true, cancelable: true })
-    );
+    saveFormRoot(el)
+      .querySelector<HTMLFormElement>(".save-form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await settle(el);
 
     expect(api.firmwareRepositorySave).toHaveBeenCalledWith("kitchen.yaml", {
@@ -150,7 +174,9 @@ describe("esphome-firmware-repository-dialog", () => {
       release_url: "https://example.com/releases/1.0.0",
     });
     expect(api.firmwareRepositoryList).toHaveBeenCalledTimes(1);
-    expect(el.shadowRoot!.querySelector(".save-form")).toBeNull();
+    expect(
+      el.shadowRoot!.querySelector("esphome-firmware-repository-save-form")
+    ).toBeNull();
   });
 
   it("allows saving with a summary and an empty optional release URL", async () => {
@@ -168,12 +194,12 @@ describe("esphome-firmware-repository-dialog", () => {
     el.openSave("kitchen.yaml");
     await settle(el);
     const summary =
-      el.shadowRoot!.querySelector<HTMLTextAreaElement>("#repository-summary")!;
+      saveFormRoot(el).querySelector<HTMLTextAreaElement>("#repository-summary")!;
     summary.value = "Required summary";
     summary.dispatchEvent(new Event("input", { bubbles: true }));
-    el.shadowRoot!.querySelector<HTMLFormElement>(".save-form")!.dispatchEvent(
-      new Event("submit", { bubbles: true, cancelable: true })
-    );
+    saveFormRoot(el)
+      .querySelector<HTMLFormElement>(".save-form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await settle(el);
 
     expect(api.firmwareRepositorySave).toHaveBeenCalledWith("kitchen.yaml", {
@@ -193,16 +219,16 @@ describe("esphome-firmware-repository-dialog", () => {
     el.openSave("kitchen.yaml");
     await settle(el);
     const summary =
-      el.shadowRoot!.querySelector<HTMLTextAreaElement>("#repository-summary")!;
+      saveFormRoot(el).querySelector<HTMLTextAreaElement>("#repository-summary")!;
     summary.value = "   ";
     summary.dispatchEvent(new Event("input", { bubbles: true }));
-    el.shadowRoot!.querySelector<HTMLFormElement>(".save-form")!.dispatchEvent(
-      new Event("submit", { bubbles: true, cancelable: true })
-    );
+    saveFormRoot(el)
+      .querySelector<HTMLFormElement>(".save-form")!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     await settle(el);
 
     expect(api.firmwareRepositorySave).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
+    expect(saveFormRoot(el).querySelector('[role="alert"]')!.textContent).toContain(
       "firmware_repository.summary_required"
     );
   });
@@ -323,25 +349,24 @@ describe("esphome-firmware-repository-dialog", () => {
       device: "Dashboard Kitchen",
     });
     expect(
-      Array.from(el.shadowRoot!.querySelectorAll(".record h3"), (version) =>
-        version.textContent?.trim()
-      )
+      recordRoots(el).map((root) => root.querySelector("h3")?.textContent?.trim())
     ).toEqual(["2.0.0", "10.0.0", "1.0.0", "3.0.0"]);
-    const versionMenuButtons =
-      el.shadowRoot!.querySelectorAll<HTMLButtonElement>(".version-menu-btn");
-    expect(versionMenuButtons[0].closest(".record-heading")).not.toBeNull();
-    versionMenuButtons[versionMenuButtons.length - 1].click();
-    await settle(el);
-    const lastMenu = el.shadowRoot!.querySelector<HTMLElement>(".version-menu")!;
-    expect(lastMenu.style.top).not.toBe("");
-    expect(lastMenu.style.left).not.toBe("");
-    expect(el.shadowRoot!.querySelectorAll(".esphome-version")).toHaveLength(1);
-    expect(el.shadowRoot!.querySelector(".record .artifact-type")!.textContent).toContain(
-      "firmware_repository.artifact_legacy"
-    );
-    expect(el.shadowRoot!.querySelector(".esphome-version")!.textContent).toContain(
-      "firmware_repository.esphome_version"
-    );
+    expect(
+      recordRoots(el)[0].querySelector(".version-menu-btn")!.closest(".record-heading")
+    ).not.toBeNull();
+    expect(
+      recordRoots(el).flatMap((root) =>
+        Array.from(root.querySelectorAll(".esphome-version"))
+      )
+    ).toHaveLength(1);
+    expect(
+      recordRoots(el)[0].querySelector(".record .artifact-type")!.textContent
+    ).toContain("firmware_repository.artifact_legacy");
+    expect(
+      recordRoots(el).flatMap((root) =>
+        Array.from(root.querySelectorAll(".esphome-version"))
+      )[0].textContent
+    ).toContain("firmware_repository.esphome_version");
     expect(
       el.shadowRoot!.querySelector('[title="firmware_repository.refresh"]')
     ).toBeNull();
@@ -372,9 +397,10 @@ describe("esphome-firmware-repository-dialog", () => {
 
     el.open("configs/kitchen.yaml", "Dashboard Kitchen");
     await settle(el);
+    const root = recordRoots(el)[0];
 
     expect(
-      Array.from(el.shadowRoot!.querySelector(".record-heading")!.children)
+      Array.from(root.querySelector(".record-heading")!.children)
         .filter((child) => !child.classList.contains("version-actions"))
         .map((child) => child.textContent?.trim())
     ).toEqual([
@@ -384,21 +410,19 @@ describe("esphome-firmware-repository-dialog", () => {
       "firmware_repository.artifact_factory",
       "firmware_repository.status_saved",
     ]);
-    expect(el.shadowRoot!.querySelectorAll(".artifact-type")).toHaveLength(2);
-    expect(el.shadowRoot!.querySelectorAll(".artifact-download-main")).toHaveLength(2);
-    expect(
-      el.shadowRoot!.querySelectorAll("wa-button-group.artifact-split-btn")
-    ).toHaveLength(2);
-    expect(el.shadowRoot!.querySelector(".artifact-label")).toBeNull();
+    expect(root.querySelectorAll(".artifact-type")).toHaveLength(2);
+    expect(root.querySelectorAll(".artifact-download-main")).toHaveLength(2);
+    expect(root.querySelectorAll("wa-button-group.artifact-split-btn")).toHaveLength(2);
+    expect(root.querySelector(".artifact-label")).toBeNull();
 
-    const artifactMenuTriggers = el.shadowRoot!.querySelectorAll(
+    const artifactMenuTriggers = root.querySelectorAll(
       'wa-button[slot="trigger"][with-caret]'
     );
     expect(artifactMenuTriggers).toHaveLength(2);
     expect(
       Array.from(
-        el
-          .shadowRoot!.querySelectorAll("wa-dropdown")[0]
+        root
+          .querySelectorAll("wa-dropdown.artifact-dropdown")[0]
           .querySelectorAll("wa-dropdown-item"),
         (item) => item.textContent?.trim()
       )
@@ -421,7 +445,7 @@ describe("esphome-firmware-repository-dialog", () => {
       "factory"
     );
   });
-  it("keeps the single-version action menu from being clipped", async () => {
+  it("uses a dropdown for single-version actions", async () => {
     const api = { firmwareRepositoryList: vi.fn().mockResolvedValue([saved]) };
     const el = new ESPHomeFirmwareRepositoryDialog();
     Object.assign(el as unknown as Record<string, unknown>, {
@@ -434,18 +458,24 @@ describe("esphome-firmware-repository-dialog", () => {
     await settle(el);
     expect(el.shadowRoot!.querySelector(".record-list--single")).not.toBeNull();
 
-    el.shadowRoot!.querySelector<HTMLButtonElement>(".version-menu-btn")!.click();
-    await settle(el);
-
-    const menu = el.shadowRoot!.querySelector<HTMLElement>(".version-menu")!;
-    expect(menu.style.top).not.toBe("");
-    expect(menu.style.left).not.toBe("");
+    const menu = recordRoots(el)[0].querySelector<HTMLElement>(
+      "wa-dropdown.version-actions"
+    )!;
+    expect(menu.getAttribute("placement")).toBe("bottom-end");
     expect(
-      Array.from(
-        el.shadowRoot!.querySelectorAll('.version-menu [role="menuitem"]'),
-        (item) => item.textContent?.trim()
+      Array.from(menu.querySelectorAll("wa-dropdown-item"), (item) =>
+        item.textContent?.trim()
       )
     ).toEqual(["firmware_repository.publish", "firmware_repository.delete"]);
+    const confirm = el.shadowRoot!.querySelector("#delete-confirm") as HTMLElement & {
+      open: () => void;
+    };
+    const open = vi.spyOn(confirm, "open");
+    const item = menu.querySelector('wa-dropdown-item[value="delete"]')!;
+    menu.dispatchEvent(
+      new CustomEvent("wa-select", { bubbles: true, composed: true, detail: { item } })
+    );
+    expect(open).toHaveBeenCalledOnce();
   });
 
   it("copies MD5 and downloads YAML, BIN, and MD5 through the repository route", async () => {
@@ -467,29 +497,28 @@ describe("esphome-firmware-repository-dialog", () => {
 
     el.open("configs/kitchen.yaml", "Dashboard Kitchen");
     await settle(el);
-    expect(el.shadowRoot!.querySelector(".record")!.textContent).not.toContain(
-      saved.yaml
+    const root = recordRoots(el)[0];
+    expect(root.querySelector(".record")!.textContent).not.toContain(saved.yaml);
+    expect(root.querySelector(".record")!.textContent).not.toContain(saved.bin);
+    expect(
+      root.querySelector('[title="firmware_repository.download_yaml"]')
+    ).not.toBeNull();
+    expect(
+      root.querySelector('[title="firmware_repository.download_bin"]')
+    ).not.toBeNull();
+    expect(root.querySelector(".checksum-row")).toBeNull();
+    expect(root.querySelectorAll(".artifact-download-main")).toHaveLength(1);
+    expect(root.querySelectorAll('wa-button[slot="trigger"][with-caret]')).toHaveLength(
+      1
     );
-    expect(el.shadowRoot!.querySelector(".record")!.textContent).not.toContain(saved.bin);
-    expect(
-      el.shadowRoot!.querySelector('[title="firmware_repository.download_yaml"]')
-    ).not.toBeNull();
-    expect(
-      el.shadowRoot!.querySelector('[title="firmware_repository.download_bin"]')
-    ).not.toBeNull();
-    expect(el.shadowRoot!.querySelector(".checksum-row")).toBeNull();
-    expect(el.shadowRoot!.querySelectorAll(".artifact-download-main")).toHaveLength(1);
-    expect(
-      el.shadowRoot!.querySelectorAll('wa-button[slot="trigger"][with-caret]')
-    ).toHaveLength(1);
-    expect(el.shadowRoot!.querySelector(".record")!.textContent).not.toContain(saved.md5);
+    expect(root.querySelector(".record")!.textContent).not.toContain(saved.md5);
     selectArtifactMenu(el, 0, "copy-md5");
     await settle(el);
 
     expect(copyToClipboard).toHaveBeenCalledWith(saved.md5);
-    el.shadowRoot!.querySelector<HTMLButtonElement>(
-      '[title="firmware_repository.download_yaml"]'
-    )!.click();
+    root
+      .querySelector<HTMLButtonElement>('[title="firmware_repository.download_yaml"]')!
+      .click();
     await settle(el);
     expect(api.firmwareRepositoryDownload).toHaveBeenLastCalledWith(
       "kitchen",
@@ -497,9 +526,9 @@ describe("esphome-firmware-repository-dialog", () => {
       "yaml"
     );
 
-    el.shadowRoot!.querySelector<HTMLButtonElement>(
-      '[title="firmware_repository.download_bin"]'
-    )!.click();
+    root
+      .querySelector<HTMLButtonElement>('[title="firmware_repository.download_bin"]')!
+      .click();
     await settle(el);
     expect(api.firmwareRepositoryDownload).toHaveBeenLastCalledWith(
       "kitchen",
@@ -535,32 +564,33 @@ describe("esphome-firmware-repository-dialog", () => {
 
     el.open("configs/kitchen.yaml", "Dashboard Kitchen");
     await settle(el);
-    expect(el.shadowRoot!.querySelector(".record")!.textContent).toContain(
+    expect(recordRoots(el)[0].querySelector(".record")!.textContent).toContain(
       "firmware_repository.status_saved"
     );
 
-    el.shadowRoot!.querySelector<HTMLButtonElement>(".version-menu-btn")!.click();
-    await settle(el);
-    let menuItems = el.shadowRoot!.querySelectorAll<HTMLElement>(
-      '.version-menu [role="menuitem"]'
-    );
+    const menu = recordRoots(el)[0].querySelector("wa-dropdown.version-actions")!;
+    let menuItems = menu.querySelectorAll<HTMLElement>("wa-dropdown-item");
     expect(Array.from(menuItems, (item) => item.textContent?.trim())).toEqual([
       "firmware_repository.publish",
       "firmware_repository.delete",
     ]);
-    menuItems[0].click();
+    menu.dispatchEvent(
+      new CustomEvent("wa-select", {
+        bubbles: true,
+        composed: true,
+        detail: { item: menuItems[0] },
+      })
+    );
     await settle(el);
 
     expect(api.firmwareRepositoryPublish).toHaveBeenCalledWith("kitchen", "1.0.0");
     expect(api.firmwareRepositoryList).toHaveBeenCalledTimes(2);
-    expect(el.shadowRoot!.querySelector(".record")!.textContent).toContain(
+    expect(recordRoots(el)[0].querySelector(".record")!.textContent).toContain(
       "firmware_repository.status_published"
     );
 
-    el.shadowRoot!.querySelector<HTMLButtonElement>(".version-menu-btn")!.click();
-    await settle(el);
-    menuItems = el.shadowRoot!.querySelectorAll<HTMLElement>(
-      '.version-menu [role="menuitem"]'
+    menuItems = recordRoots(el)[0].querySelectorAll<HTMLElement>(
+      "wa-dropdown.version-actions wa-dropdown-item"
     );
     expect(Array.from(menuItems, (item) => item.textContent?.trim())).toEqual([
       "firmware_repository.delete",

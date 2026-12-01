@@ -165,12 +165,13 @@ export const firmwareRepositoryDialogStyles = css`
     margin-left: auto;
   }
 
-  .version-menu-btn {
+  .version-menu-btn::part(base) {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 32px;
     height: 32px;
+    min-height: 32px;
     padding: 0;
     border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
     border-radius: var(--wa-border-radius-s);
@@ -179,28 +180,17 @@ export const firmwareRepositoryDialogStyles = css`
     cursor: pointer;
   }
 
-  .version-menu-btn:hover {
+  .version-menu-btn::part(base):hover {
     background: var(--esphome-tint);
   }
 
-  .version-menu-btn:disabled {
+  .version-menu-btn[disabled] {
     opacity: 0.55;
     cursor: default;
   }
 
   .version-menu-btn wa-icon {
     font-size: 18px;
-  }
-
-  .version-menu {
-    position: fixed;
-    inset: auto;
-    margin: 0;
-    min-width: 180px;
-    max-width: calc(100vw - 16px);
-    max-height: calc(100vh - 16px);
-    max-height: calc(100dvh - 16px);
-    overflow-y: auto;
   }
 
   .menu-item--danger,
