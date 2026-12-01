@@ -113,6 +113,13 @@ export const firmwareRepositoryDialogStyles = css`
     word-break: normal;
   }
 
+  .record-summary,
+  .release-url {
+    margin: var(--wa-space-xs) 0 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
   .status {
     padding: 2px var(--wa-space-xs);
     border-radius: var(--wa-border-radius-s);

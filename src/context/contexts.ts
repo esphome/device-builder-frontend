@@ -176,8 +176,8 @@ export const firmwareRepositoryAccessEnabledContext = createContext<boolean>(
 );
 
 /** Whether public firmware update endpoints allow anonymous access. */
-export const firmwareRepositoryAuthenticatePublicContext = createContext<boolean>(
-  Symbol("esphome-firmware-repository-authenticate-public")
+export const firmwareRepositoryAllowUnauthenticatedContext = createContext<boolean>(
+  Symbol("esphome-firmware-repository-allow-unauthenticated")
 );
 
 /**

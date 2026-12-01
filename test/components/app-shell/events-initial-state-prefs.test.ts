@@ -41,7 +41,7 @@ function makeHost() {
     _experienceLevel: null as ExperienceLevel | null,
     _remoteComputeOnly: false,
     _firmwareRepositoryAccessEnabled: false,
-    _firmwareRepositoryAuthenticatePublic: true,
+    _firmwareRepositoryAllowUnauthenticated: true,
     applyTheme: vi.fn(),
     // Other fields the INITIAL_STATE handler also writes.
     _devices: [],
@@ -83,7 +83,7 @@ describe("handleEvent INITIAL_STATE preferences", () => {
     expect(host._experienceLevel).toBe(ExperienceLevel.EXPERT);
     expect(host._remoteComputeOnly).toBe(true);
     expect(host._firmwareRepositoryAccessEnabled).toBe(true);
-    expect(host._firmwareRepositoryAuthenticatePublic).toBe(true);
+    expect(host._firmwareRepositoryAllowUnauthenticated).toBe(true);
     expect(host.applyTheme).toHaveBeenCalledWith("dark");
   });
 

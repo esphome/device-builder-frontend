@@ -41,6 +41,7 @@ afterEach(() => {
 const saved: FirmwareRepositoryRecord = {
   device: "kitchen",
   version: "1.0.0",
+  summary: "First stable release",
   compiled_at: "2026-01-15T12:00:00Z",
   esphome_version: "2026.11.0",
   status: "saved",
@@ -70,6 +71,50 @@ function selectArtifactMenu(
 }
 
 describe("esphome-firmware-repository-dialog", () => {
+  it("shows each summary and a safe optional release URL", async () => {
+    const api = {
+      firmwareRepositoryList: vi.fn().mockResolvedValue([
+        { ...saved, release_url: "https://example.com/releases/1.0.0" },
+        { ...saved, version: "2.0.0", summary: "Second release", release_url: null },
+        {
+          ...saved,
+          version: "3.0.0",
+          summary: "Unsafe link",
+          release_url: "javascript:alert(1)",
+        },
+      ]),
+    };
+    const el = new ESPHomeFirmwareRepositoryDialog();
+    Object.assign(el as unknown as Record<string, unknown>, {
+      _api: api as unknown as ESPHomeAPI,
+      _localize: identityLocalize,
+    });
+    document.body.appendChild(el);
+
+    el.open("kitchen.yaml");
+    await settle(el);
+
+    const records = Array.from(el.shadowRoot!.querySelectorAll(".record"));
+    const first = records.find(
+      (record) => record.querySelector("h3")?.textContent === "1.0.0"
+    )!;
+    const second = records.find(
+      (record) => record.querySelector("h3")?.textContent === "2.0.0"
+    )!;
+    const third = records.find(
+      (record) => record.querySelector("h3")?.textContent === "3.0.0"
+    )!;
+    expect(first.querySelector(".record-summary")?.textContent).toBe(
+      "First stable release"
+    );
+    const link = first.querySelector<HTMLAnchorElement>(".release-url")!;
+    expect(link.getAttribute("href")).toBe("https://example.com/releases/1.0.0");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(second.querySelector(".record-summary")?.textContent).toBe("Second release");
+    expect(second.querySelector(".release-url")).toBeNull();
+    expect(third.querySelector(".release-url")).toBeNull();
+  });
+
   it("submits a required summary and optional release URL when saving a build", async () => {
     const savedRecord = { ...saved, summary: "First stable release" };
     const api = {

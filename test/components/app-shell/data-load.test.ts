@@ -113,7 +113,7 @@ describe("loadPreferences (post-wizard context refresh)", () => {
       _experienceLevel: null as ExperienceLevel | null,
       _remoteComputeOnly: false,
       _firmwareRepositoryAccessEnabled: false,
-      _firmwareRepositoryAuthenticatePublic: true,
+      _firmwareRepositoryAllowUnauthenticated: true,
       _prefsLoaded: false,
       applyTheme: vi.fn(),
       _api: { getPreferences: vi.fn(async () => prefs) },

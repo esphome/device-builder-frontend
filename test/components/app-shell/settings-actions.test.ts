@@ -7,7 +7,7 @@ import type { ESPHomeApp } from "../../../src/components/app-shell.js";
 import {
   onSetExpertMode,
   onSetFirmwareRepositoryAccessEnabled,
-  onSetFirmwareRepositoryAuthenticatePublic,
+  onSetFirmwareRepositoryAllowUnauthenticated,
   onSetHideDeviceBuilder,
   onSetOffloaderIncludeLocal,
   onSetOffloaderPairingEnabled,
@@ -32,7 +32,7 @@ type PrefsHost = Pick<
   | "_hideDeviceBuilder"
   | "_versionHistoryEnabled"
   | "_firmwareRepositoryAccessEnabled"
-  | "_firmwareRepositoryAuthenticatePublic"
+  | "_firmwareRepositoryAllowUnauthenticated"
   | "_localize"
   | "_prefsWritesInFlight"
 > & { _api: { updatePreferences: (p: Record<string, unknown>) => Promise<unknown> } };
@@ -46,7 +46,7 @@ function makePrefsHost(
     _hideDeviceBuilder: false,
     _versionHistoryEnabled: true,
     _firmwareRepositoryAccessEnabled: false,
-    _firmwareRepositoryAuthenticatePublic: true,
+    _firmwareRepositoryAllowUnauthenticated: true,
     _localize: identityLocalize as ESPHomeApp["_localize"],
     _prefsWritesInFlight: 0,
     _api: { updatePreferences },
@@ -507,15 +507,15 @@ describe("firmware repository preferences", () => {
     expect(warn).toHaveBeenCalled();
   });
 
-  it("persists the public authentication preference optimistically", async () => {
+  it("persists the unauthenticated access preference optimistically", async () => {
     const update = vi.fn(async () => ({}));
     const host = makePrefsHost(update);
-    onSetFirmwareRepositoryAuthenticatePublic(
+    onSetFirmwareRepositoryAllowUnauthenticated(
       host as unknown as ESPHomeApp,
       new CustomEvent("x", { detail: false })
     );
 
-    expect(host._firmwareRepositoryAuthenticatePublic).toBe(false);
+    expect(host._firmwareRepositoryAllowUnauthenticated).toBe(false);
     await flush();
     expect(update).toHaveBeenCalledWith({
       firmware_repository_allow_unauthenticated: false,

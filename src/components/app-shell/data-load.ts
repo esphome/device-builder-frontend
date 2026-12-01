@@ -14,7 +14,7 @@ export function applyPreferences(host: ESPHomeApp, prefs: UserPreferences): void
   host._hideDeviceBuilder = prefs.hide_device_builder;
   host._versionHistoryEnabled = prefs.version_history_enabled;
   host._firmwareRepositoryAccessEnabled = prefs.firmware_repository_access_enabled;
-  host._firmwareRepositoryAuthenticatePublic =
+  host._firmwareRepositoryAllowUnauthenticated =
     prefs.firmware_repository_allow_unauthenticated;
 }
 

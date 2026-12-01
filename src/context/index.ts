@@ -21,7 +21,7 @@ export {
   expertModeContext,
   firmwareJobsContext,
   firmwareRepositoryAccessEnabledContext,
-  firmwareRepositoryAuthenticatePublicContext,
+  firmwareRepositoryAllowUnauthenticatedContext,
   hideDeviceBuilderContext,
   importableDevicesContext,
   integrationDocsContext,

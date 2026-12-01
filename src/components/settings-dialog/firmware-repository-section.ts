@@ -7,7 +7,7 @@ import type { LocalizeFunc } from "../../common/localize.js";
 import {
   apiContext,
   firmwareRepositoryAccessEnabledContext,
-  firmwareRepositoryAuthenticatePublicContext,
+  firmwareRepositoryAllowUnauthenticatedContext,
   localizeContext,
 } from "../../context/index.js";
 import { espHomeStyles } from "../../styles/shared.js";
@@ -31,9 +31,9 @@ export class ESPHomeSettingsFirmwareRepository extends LitElement {
   @state()
   private _accessEnabled = false;
 
-  @consume({ context: firmwareRepositoryAuthenticatePublicContext, subscribe: true })
+  @consume({ context: firmwareRepositoryAllowUnauthenticatedContext, subscribe: true })
   @state()
-  private _authenticatePublic = false;
+  private _allowUnauthenticated = false;
 
   @state()
   private _tokens: FirmwareRepositoryAccessToken[] = [];
@@ -57,7 +57,10 @@ export class ESPHomeSettingsFirmwareRepository extends LitElement {
   private _tokenBusy = false;
 
   @state()
-  private _tokenError = "";
+  private _loadError = "";
+
+  @state()
+  private _actionError = "";
 
   static styles = [
     espHomeStyles,
@@ -213,11 +216,11 @@ export class ESPHomeSettingsFirmwareRepository extends LitElement {
         onToggle: this._onAccessToggle,
       })}
       ${renderToggleRow(this._localize, {
-        titleId: "firmware-repository-authenticate-title",
-        titleKey: "settings.firmware_repository_authenticate_public",
-        descKey: "settings.firmware_repository_authenticate_public_desc",
-        checked: this._authenticatePublic,
-        onToggle: this._onAuthenticateToggle,
+        titleId: "firmware-repository-allow-unauthenticated-title",
+        titleKey: "settings.firmware_repository_allow_unauthenticated",
+        descKey: "settings.firmware_repository_allow_unauthenticated_desc",
+        checked: this._allowUnauthenticated,
+        onToggle: this._onAllowUnauthenticatedToggle,
       })}
       <section
         class="token-management"
@@ -236,22 +239,14 @@ export class ESPHomeSettingsFirmwareRepository extends LitElement {
               maxlength="80"
               required
               .value=${this._tokenName}
-              ?disabled=${
-                this._tokenBusy ||
-                this._tokensLoading ||
-                this._tokenError === "settings.firmware_repository_tokens_load_failed"
-              }
+              ?disabled=${this._tokenBusy || this._tokensLoading || !!this._loadError}
               @input=${this._onTokenNameInput}
             />
           </label>
           <button
             class="token-button"
             type="submit"
-            ?disabled=${
-              this._tokenBusy ||
-              this._tokensLoading ||
-              this._tokenError === "settings.firmware_repository_tokens_load_failed"
-            }
+            ?disabled=${this._tokenBusy || this._tokensLoading || !!this._loadError}
           >
             ${this._localize("settings.firmware_repository_token_create")}
           </button>
@@ -268,23 +263,24 @@ export class ESPHomeSettingsFirmwareRepository extends LitElement {
         ${this._localize("settings.firmware_repository_tokens_loading")}
       </p>`;
     }
-    if (this._tokenError) {
+    if (this._loadError) {
       return html`<p class="token-error" role="alert">
-        ${this._localize(this._tokenError)}
-        ${
-          this._tokenError === "settings.firmware_repository_tokens_load_failed"
-            ? html`<button class="token-button" type="button" @click=${this._loadTokens}>
-                ${this._localize("settings.firmware_repository_tokens_retry")}
-              </button>`
-            : nothing
-        }
+        ${this._localize(this._loadError)}
+        <button class="token-button" type="button" @click=${this._loadTokens}>
+          ${this._localize("settings.firmware_repository_tokens_retry")}
+        </button>
+      </p>`;
+    }
+    if (this._actionError) {
+      return html`<p class="token-error" role="alert">
+        ${this._localize(this._actionError)}
       </p>`;
     }
     return nothing;
   }
 
   private _renderTokenList() {
-    if (this._tokensLoading || this._tokenError) return nothing;
+    if (this._tokensLoading || this._loadError) return nothing;
     if (this._tokens.length === 0) {
       return html`<p role="status">
         ${this._localize("settings.firmware_repository_tokens_empty")}
@@ -356,11 +352,11 @@ export class ESPHomeSettingsFirmwareRepository extends LitElement {
     fireEvent(this, "set-firmware-repository-access-enabled", !this._accessEnabled);
   };
 
-  private _onAuthenticateToggle = (): void => {
+  private _onAllowUnauthenticatedToggle = (): void => {
     fireEvent(
       this,
-      "set-firmware-repository-authenticate-public",
-      !this._authenticatePublic
+      "set-firmware-repository-allow-unauthenticated",
+      !this._allowUnauthenticated
     );
   };
 
@@ -370,12 +366,13 @@ export class ESPHomeSettingsFirmwareRepository extends LitElement {
 
   private _loadTokens = async (): Promise<void> => {
     this._tokensLoading = true;
-    this._tokenError = "";
+    this._loadError = "";
+    this._actionError = "";
     try {
       this._tokens = await this._api.firmwareRepositoryAccessTokens();
     } catch (error) {
       console.warn("Failed to load firmware repository tokens:", error);
-      this._tokenError = "settings.firmware_repository_tokens_load_failed";
+      this._loadError = "settings.firmware_repository_tokens_load_failed";
     } finally {
       this._tokensLoading = false;
     }
@@ -387,7 +384,7 @@ export class ESPHomeSettingsFirmwareRepository extends LitElement {
     if (!name || this._tokenBusy) return;
 
     this._tokenBusy = true;
-    this._tokenError = "";
+    this._actionError = "";
     try {
       const created = await this._api.firmwareRepositoryAddAccessToken(name);
       const { token, ...tokenInfo } = created;
@@ -398,7 +395,7 @@ export class ESPHomeSettingsFirmwareRepository extends LitElement {
       this._tokenName = "";
     } catch (error) {
       console.warn("Failed to create firmware repository token:", error);
-      this._tokenError = "settings.firmware_repository_token_create_failed";
+      this._actionError = "settings.firmware_repository_token_create_failed";
     } finally {
       this._tokenBusy = false;
     }
@@ -407,14 +404,14 @@ export class ESPHomeSettingsFirmwareRepository extends LitElement {
   private _revokeToken = async (token: FirmwareRepositoryAccessToken): Promise<void> => {
     if (this._tokenBusy) return;
     this._tokenBusy = true;
-    this._tokenError = "";
+    this._actionError = "";
     try {
       await this._api.firmwareRepositoryDeleteAccessToken(token.id);
       this._tokens = this._tokens.filter((entry) => entry.id !== token.id);
       if (this._createdTokenId === token.id) this._dismissCreatedToken();
     } catch (error) {
       console.warn("Failed to revoke firmware repository token:", error);
-      this._tokenError = "settings.firmware_repository_token_revoke_failed";
+      this._actionError = "settings.firmware_repository_token_revoke_failed";
     } finally {
       this._tokenBusy = false;
     }

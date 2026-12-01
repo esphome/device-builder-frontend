@@ -24,6 +24,8 @@ export interface FirmwareRepositoryRecord {
   esphome_name?: string;
   chip_family?: string;
   version: string;
+  summary: string;
+  release_url?: string | null;
   compiled_at?: string | null;
   esphome_version?: string;
   ota_bin?: string | null;

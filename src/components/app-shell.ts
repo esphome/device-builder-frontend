@@ -42,7 +42,7 @@ import {
   expertModeContext,
   firmwareJobsContext,
   firmwareRepositoryAccessEnabledContext,
-  firmwareRepositoryAuthenticatePublicContext,
+  firmwareRepositoryAllowUnauthenticatedContext,
   hideDeviceBuilderContext,
   importableDevicesContext,
   integrationDocsContext,
@@ -103,7 +103,7 @@ import {
   onPairRequestSent,
   onSetExpertMode,
   onSetFirmwareRepositoryAccessEnabled,
-  onSetFirmwareRepositoryAuthenticatePublic,
+  onSetFirmwareRepositoryAllowUnauthenticated,
   onSetHideDeviceBuilder,
   onSetLanguage,
   onSetOffloaderIncludeLocal,
@@ -196,9 +196,9 @@ export class ESPHomeApp extends LitElement {
   @provide({ context: firmwareRepositoryAccessEnabledContext })
   @state()
   _firmwareRepositoryAccessEnabled = false;
-  @provide({ context: firmwareRepositoryAuthenticatePublicContext })
+  @provide({ context: firmwareRepositoryAllowUnauthenticatedContext })
   @state()
-  _firmwareRepositoryAuthenticatePublic = false;
+  _firmwareRepositoryAllowUnauthenticated = false;
   // False until the subscribe snapshot delivers preferences; the dashboard
   // waits on it before honouring remote_compute_only so the accordion's
   // default section can't flip after first paint.
@@ -586,8 +586,8 @@ export class ESPHomeApp extends LitElement {
           onSetVersionHistoryEnabled(this, e)}
         @set-firmware-repository-access-enabled=${(e: CustomEvent<boolean>) =>
           onSetFirmwareRepositoryAccessEnabled(this, e)}
-        @set-firmware-repository-authenticate-public=${(e: CustomEvent<boolean>) =>
-          onSetFirmwareRepositoryAuthenticatePublic(this, e)}
+        @set-firmware-repository-allow-unauthenticated=${(e: CustomEvent<boolean>) =>
+          onSetFirmwareRepositoryAllowUnauthenticated(this, e)}
         @set-remote-build-enabled=${(e: CustomEvent<boolean>) =>
           onSetRemoteBuildEnabled(this, e)}
         @set-remote-build-cleanup-ttl=${(e: CustomEvent<number>) =>

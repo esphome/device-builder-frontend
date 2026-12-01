@@ -30,6 +30,7 @@ import { configurationStem } from "../../util/download-text.js";
 import { downloadBlob } from "../../util/download-text.js";
 import { notifyError, notifySuccess } from "../../util/notify.js";
 import { registerMdiIcons } from "../../util/register-icons.js";
+import { safeWebUiUrl } from "../../util/web-ui-url.js";
 import { basename } from "../../util/yaml-validation-summary.js";
 import type { ESPHomeConfirmDialog } from "../confirm-dialog.js";
 import { OverflowMenuElement } from "../overflow-menu-element.js";
@@ -331,6 +332,7 @@ export class ESPHomeFirmwareRepositoryDialog extends OverflowMenuElement {
   private _renderRecord(record: FirmwareRepositoryRecord) {
     const menuKey = `${record.device}/${record.version}`;
     const actionsOpen = this._open && this._openMenuFor === menuKey;
+    const releaseUrl = safeWebUiUrl(record.release_url ?? "");
     const hasSpecificArtifacts =
       record.ota_bin !== undefined ||
       record.ota_md5 !== undefined ||
@@ -428,6 +430,18 @@ export class ESPHomeFirmwareRepositoryDialog extends OverflowMenuElement {
             }
           </div>
         </div>
+        ${record.summary ? html`<p class="record-summary">${record.summary}</p>` : nothing}
+        ${
+          releaseUrl
+            ? html`<a
+                class="release-url"
+                href=${releaseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                >${releaseUrl}</a
+              >`
+            : nothing
+        }
         <div class="artifact-download-row">
           <button
             type="button"

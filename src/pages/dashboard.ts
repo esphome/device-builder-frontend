@@ -155,8 +155,6 @@ import type { ESPHomeEncryptionKeyDialog } from "../components/encryption-key-di
 import "../components/packages/file-list-dialog.js";
 import type { ESPHomeFirmwareInstallDialog } from "../components/firmware-install-dialog.js";
 import type { ESPHomeFirmwareRepositoryDialog } from "../components/firmware-repository/esphome-firmware-repository-dialog.js";
-import "../components/discovered-device-card.js";
-import "../components/firmware-install-dialog.js";
 import "../components/firmware-repository/esphome-firmware-repository-dialog.js";
 import type { ESPHomeBulkLabelsDialog } from "../components/labels/bulk-labels-dialog.js";
 import type { ESPHomeLogsDialog } from "../components/logs-dialog.js";

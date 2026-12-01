@@ -174,14 +174,14 @@ export function onSetFirmwareRepositoryAccessEnabled(
   });
 }
 
-export function onSetFirmwareRepositoryAuthenticatePublic(
+export function onSetFirmwareRepositoryAllowUnauthenticated(
   host: ESPHomeApp,
   e: CustomEvent<boolean>
 ): void {
   void optimisticSetting(host, {
-    get: () => host._firmwareRepositoryAuthenticatePublic,
+    get: () => host._firmwareRepositoryAllowUnauthenticated,
     set: (v) => {
-      host._firmwareRepositoryAuthenticatePublic = v;
+      host._firmwareRepositoryAllowUnauthenticated = v;
     },
     write: () =>
       host._api.updatePreferences({
