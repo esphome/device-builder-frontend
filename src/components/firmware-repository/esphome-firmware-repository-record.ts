@@ -9,6 +9,7 @@ import {
   mdiDelete,
   mdiDotsVertical,
   mdiDownload,
+  mdiOpenInNew,
 } from "@mdi/js";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -30,6 +31,7 @@ registerMdiIcons({
   delete: mdiDelete,
   "dots-vertical": mdiDotsVertical,
   download: mdiDownload,
+  "open-in-new": mdiOpenInNew,
 });
 
 export interface RepositoryDownloadDetail {
@@ -65,6 +67,7 @@ export class ESPHomeFirmwareRepositoryRecord extends LitElement {
 
   private _renderHeading() {
     const record = this.record;
+    const releaseUrl = safeWebUiUrl(record.release_url ?? "");
     const artifactTypes: Array<FirmwareRepositoryArtifactType | "legacy"> = [];
     if (record.ota_bin || record.ota_md5) artifactTypes.push("ota");
     if (record.factory_bin || record.factory_md5) artifactTypes.push("factory");
@@ -106,6 +109,14 @@ export class ESPHomeFirmwareRepositoryRecord extends LitElement {
               </wa-dropdown-item>`
             : nothing
         }
+        ${
+          releaseUrl
+            ? html`<wa-dropdown-item value="release-notes" ?disabled=${this.busy}>
+                <wa-icon slot="icon" library="mdi" name="open-in-new"></wa-icon
+                >${this.localize("layout.release_notes")}
+              </wa-dropdown-item>`
+            : nothing
+        }
         <wa-dropdown-item class="menu-item--danger" value="delete" ?disabled=${this.busy}>
           <wa-icon slot="icon" library="mdi" name="delete"></wa-icon
           >${this.localize("firmware_repository.delete")}
@@ -116,9 +127,12 @@ export class ESPHomeFirmwareRepositoryRecord extends LitElement {
 
   private _renderMetadata() {
     const record = this.record;
-    const releaseUrl = safeWebUiUrl(record.release_url ?? "");
-    return html`${record.summary ? html`<p class="record-summary">${record.summary}</p>` : nothing}
-    ${releaseUrl ? html`<a class="release-url" href=${releaseUrl} target="_blank" rel="noopener noreferrer">${releaseUrl}</a>` : nothing}`;
+    return record.summary
+      ? html`<details class="record-details">
+          <summary>${this.localize("firmware_repository.summary_label")}</summary>
+          <p class="record-summary">${record.summary}</p>
+        </details>`
+      : nothing;
   }
 
   private _renderDownloads() {
@@ -209,6 +223,10 @@ export class ESPHomeFirmwareRepositoryRecord extends LitElement {
     const action = event.detail.item.getAttribute("value");
     if (action === "publish" || action === "delete")
       fireEvent(this, `firmware-${action}`);
+    if (action === "release-notes") {
+      const releaseUrl = safeWebUiUrl(this.record.release_url ?? "");
+      if (releaseUrl) window.open(releaseUrl, "_blank", "noopener,noreferrer");
+    }
   };
 
   private _onArtifactSelect(

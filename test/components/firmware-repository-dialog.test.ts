@@ -95,7 +95,8 @@ function selectArtifactMenu(
 }
 
 describe("esphome-firmware-repository-dialog", () => {
-  it("shows each summary and a safe optional release URL", async () => {
+  it("collapses summaries and opens only safe release URLs from the menu", async () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
     const api = {
       firmwareRepositoryList: vi.fn().mockResolvedValue([
         { ...saved, release_url: "https://example.com/releases/1.0.0" },
@@ -131,12 +132,28 @@ describe("esphome-firmware-repository-dialog", () => {
     expect(first.querySelector(".record-summary")?.textContent).toBe(
       "First stable release"
     );
-    const link = first.querySelector<HTMLAnchorElement>(".release-url")!;
-    expect(link.getAttribute("href")).toBe("https://example.com/releases/1.0.0");
-    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    const details = first.querySelector<HTMLDetailsElement>(".record-details")!;
+    expect(details.open).toBe(false);
+    expect(details.querySelector("summary")?.textContent).toBe(
+      "firmware_repository.summary_label"
+    );
+    details.querySelector<HTMLElement>("summary")!.click();
+    expect(details.open).toBe(true);
+    const menu = first.querySelector("wa-dropdown.version-actions")!;
+    const item = menu.querySelector('wa-dropdown-item[value="release-notes"]')!;
+    expect(item.textContent).toContain("layout.release_notes");
+    menu.dispatchEvent(
+      new CustomEvent("wa-select", { bubbles: true, composed: true, detail: { item } })
+    );
+    expect(open).toHaveBeenCalledWith(
+      "https://example.com/releases/1.0.0",
+      "_blank",
+      "noopener,noreferrer"
+    );
     expect(second.querySelector(".record-summary")?.textContent).toBe("Second release");
-    expect(second.querySelector(".release-url")).toBeNull();
-    expect(third.querySelector(".release-url")).toBeNull();
+    expect(second.querySelector('wa-dropdown-item[value="release-notes"]')).toBeNull();
+    expect(third.querySelector('wa-dropdown-item[value="release-notes"]')).toBeNull();
+    open.mockRestore();
   });
 
   it("submits a required summary and optional release URL when saving a build", async () => {
