@@ -6,6 +6,7 @@
  */
 import type { ColumnVisibilityState } from "@tanstack/lit-table";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stubThrowingStorage } from "../../_storage.js";
 import { DashboardView, SortDirection } from "../../../src/api/types/system.js";
 import {
   applyDashboardPreferences,
@@ -59,10 +60,7 @@ describe("cached dashboard view", () => {
   });
 
   it("degrades to null / no-op when storage throws", () => {
-    const blocked = () => {
-      throw new Error("blocked");
-    };
-    vi.stubGlobal("localStorage", { getItem: blocked, setItem: blocked });
+    stubThrowingStorage("localStorage");
     expect(() => cacheView(DashboardView.TABLE)).not.toThrow();
     expect(readCachedView()).toBeNull();
   });

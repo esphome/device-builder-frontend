@@ -80,11 +80,9 @@ export function handleEvent(host: ESPHomeApp, event: string, data: unknown): voi
       // Settings write is in flight, so a reconnect's snapshot can't revert the
       // optimistic change.
       host._prefsLoaded = true;
-      if (preferences && host._prefsWritesInFlight === 0) {
-        applyPreferences(host, preferences);
-      } else if (preferences && !host._dashboardPrefs) {
-        // The dashboard has no other source; seed it even while a write is in flight.
-        host._dashboardPrefs = pickDashboardPrefs(preferences);
+      if (preferences) {
+        if (host._prefsWritesInFlight === 0) applyPreferences(host, preferences);
+        else host._dashboardPrefs ??= pickDashboardPrefs(preferences);
       }
       host._devices = devices.map((d) => anchorOffline(d));
       host._importableDevices = importable;

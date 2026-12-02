@@ -58,27 +58,28 @@ export function onSetTheme(host: ESPHomeApp, e: CustomEvent<string>): void {
   // and revert the optimistic theme mid-flight. Theme has a localStorage
   // fallback and self-corrects on the next successful load, so a failure is
   // logged rather than reverted + toasted.
-  host._prefsWritesInFlight += 1;
-  host._api
-    .updatePreferences({ theme })
-    .catch((err) => console.warn("Failed to save theme:", err))
-    .finally(() => {
-      host._prefsWritesInFlight -= 1;
-    });
+  savePrefsLogged(host, { theme }, "Failed to save theme:");
 }
 
-// Dashboard view/table prefs: app-shell's copy seeds every dashboard mount, so the
-// write lives here rather than on the (often already detached) dashboard element.
-// Cosmetic, like the theme: a failure is logged, not reverted.
+// Owned here, not by the (often already detached) dashboard; logged like the theme.
 export function onSetDashboardPrefs(
   host: ESPHomeApp,
   e: CustomEvent<Partial<DashboardPrefs>>
 ): void {
   host._dashboardPrefs = host._dashboardPrefs && { ...host._dashboardPrefs, ...e.detail };
+  savePrefsLogged(host, e.detail, "Failed to save dashboard preferences:");
+}
+
+// Counted in flight so a reconnect snapshot can't revert it; a failure is logged only.
+function savePrefsLogged(
+  host: ESPHomeApp,
+  patch: Parameters<ESPHomeApp["_api"]["updatePreferences"]>[0],
+  warn: string
+): void {
   host._prefsWritesInFlight += 1;
   host._api
-    .updatePreferences(e.detail)
-    .catch((err) => console.warn("Failed to save dashboard preferences:", err))
+    .updatePreferences(patch)
+    .catch((err) => console.warn(warn, err))
     .finally(() => {
       host._prefsWritesInFlight -= 1;
     });

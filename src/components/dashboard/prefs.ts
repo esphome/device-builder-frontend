@@ -4,6 +4,7 @@ import type { ReactiveController } from "lit";
 import { DashboardView, SortDirection } from "../../api/types/system.js";
 import { type DashboardPrefs, dashboardPrefsContext } from "../../context/index.js";
 import type { ESPHomePageDashboard } from "../../pages/dashboard.js";
+import { fireEvent } from "../../util/fire-event.js";
 
 const VIEW_STORAGE_KEY = "esphome-dashboard-view";
 
@@ -102,13 +103,7 @@ export function saveDashboardPrefs(
   host: ESPHomePageDashboard,
   patch: Partial<DashboardPrefs>
 ): void {
-  host.dispatchEvent(
-    new CustomEvent("set-dashboard-prefs", {
-      detail: patch,
-      bubbles: true,
-      composed: true,
-    })
-  );
+  fireEvent(host, "set-dashboard-prefs", patch);
 }
 
 /** Persist a table preference and mirror it onto the host state that seeds a remounted table. */

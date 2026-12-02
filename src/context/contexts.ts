@@ -190,13 +190,7 @@ export type DashboardPrefs = Pick<
   | "table_sort_direction"
 >;
 
-/**
- * Context for the dashboard's saved view and table preferences.
- *
- * ``null`` until the first ``initial_state`` snapshot. app-shell owns it and
- * performs the dashboard's writes (``set-dashboard-prefs``), so a remounted
- * dashboard seeds from what was last saved rather than the first-load snapshot.
- */
+/** Dashboard view and table prefs, written via ``set-dashboard-prefs``; null until loaded. */
 export const dashboardPrefsContext = createContext<DashboardPrefs | null>(
   Symbol("esphome-dashboard-prefs")
 );
