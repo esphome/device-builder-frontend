@@ -62,7 +62,7 @@ import {
   openBoardReselect,
 } from "../util/board-change.js";
 import { ConfigLoadController } from "../util/config-load-controller.js";
-import { showPendingChanges, showUpdateAvailable } from "../util/device-sync.js";
+import { showOtaUpdate, showPendingChanges } from "../util/device-sync.js";
 import { deviceLayoutToPref, prefToDeviceLayout } from "../util/editor-layout.js";
 import { followActiveJob } from "../util/firmware-job-display.js";
 import { consumeJustCreated } from "../util/just-created.js";
@@ -1601,7 +1601,7 @@ export class ESPHomePageDevice extends LitElement {
         ?hasUnsavedEdits=${this._isDirty}
         ?saving=${this._saving}
         ?showModified=${this._device ? showPendingChanges(this._device) : false}
-        ?showUpdate=${this._device ? showUpdateAvailable(this._device) : false}
+        ?showUpdate=${this._device ? showOtaUpdate(this._device) : false}
         .installedVersion=${this._device?.runtime_state.deployed_version ?? ""}
         .availableVersion=${this._device?.current_version ?? ""}
         .webUiUrl=${this._device ? buildWebUiUrl(this._device) : ""}

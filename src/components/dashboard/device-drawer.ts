@@ -21,7 +21,7 @@ import {
   isStatusHidden,
   isStatusUntracked,
 } from "../../util/device-status.js";
-import { showPendingChanges, showUpdateAvailable } from "../../util/device-sync.js";
+import { showOtaUpdate, showPendingChanges } from "../../util/device-sync.js";
 import { EscapeController } from "../../util/escape-controller.js";
 import { fireEvent } from "../../util/fire-event.js";
 import { registerMdiIcons } from "../../util/register-icons.js";
@@ -403,7 +403,7 @@ export class ESPHomeDeviceDrawer extends LitElement {
             ${this._localize("dashboard.drawer_edit")}
           </button>
           ${
-            showUpdateAvailable(device)
+            showOtaUpdate(device)
               ? html`<button
                   class="action action--accent"
                   @click=${() =>

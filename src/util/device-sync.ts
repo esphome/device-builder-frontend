@@ -41,3 +41,8 @@ export const showPendingChanges = (d: ConfiguredDevice): boolean =>
 
 export const showUpdateAvailable = (d: ConfiguredDevice): boolean =>
   d.update_available === true && deployedIdentityTrusted(d);
+
+// Whether the main install affordance is the one-click OTA Update: a newer
+// ESPHome, or pending changes on a device running firmware we can vouch for.
+export const showOtaUpdate = (d: ConfiguredDevice): boolean =>
+  showUpdateAvailable(d) || (showPendingChanges(d) && deployedIdentityTrusted(d));

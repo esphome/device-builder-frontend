@@ -39,6 +39,7 @@ import { textStyles } from "../../styles/text.js";
 import { matchesDeviceRow } from "../../util/device-search.js";
 import {
   deployedIdentityTrusted,
+  showOtaUpdate,
   showPendingChanges,
   showUpdateAvailable,
 } from "../../util/device-sync.js";
@@ -286,6 +287,7 @@ export class ESPHomeDeviceTable extends LitElement {
           hasPendingChanges: d.has_pending_changes === true,
           showModified: showPendingChanges(d),
           showUpdate: showUpdateAvailable(d),
+          showOtaUpdate: showOtaUpdate(d),
           hasQueuedUpdate: rt.queued_update,
           api_enabled: d.api_enabled === true,
           api_encrypted: d.api_encrypted === true,

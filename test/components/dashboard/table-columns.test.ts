@@ -51,6 +51,7 @@ function renderActionsCell(rowOverrides: Partial<DeviceRow> = {}): TemplateResul
   const row = {
     busy: false,
     showUpdate: false,
+    showOtaUpdate: false,
     showModified: false,
     _device: {
       web_port: null,
@@ -206,7 +207,7 @@ describe("device table busy install/update actions", () => {
   });
 
   it("busy update button stays enabled and dispatches show-progress", () => {
-    const container = renderInto(renderActionsCell({ busy: true, showUpdate: true }));
+    const container = renderInto(renderActionsCell({ busy: true, showOtaUpdate: true }));
     expect(clickInstallAction(container).fired).toEqual(["show-progress"]);
   });
 
@@ -227,7 +228,7 @@ describe("device table busy install/update actions", () => {
     const container = renderInto(
       renderActionsCell({
         busy: false,
-        showUpdate: true,
+        showOtaUpdate: true,
         _device: {
           web_port: null,
           current_version: "2026.6.0",
@@ -253,6 +254,7 @@ function renderNameCell(
     friendly_name: "Kitchen",
     showModified: false,
     showUpdate: false,
+    showOtaUpdate: false,
     hasPendingChanges: false,
     api_enabled: false,
     api_encrypted: false,
