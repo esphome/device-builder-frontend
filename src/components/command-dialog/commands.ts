@@ -15,6 +15,7 @@ const JOB_TYPE_TO_COMMAND: Record<JobType, CommandType> = {
   [JobType.UPLOAD]: "install",
   [JobType.CLEAN]: "clean",
   [JobType.RESET_BUILD_ENV]: "reset",
+  [JobType.PRUNE_BUILD_ENV]: "prune",
   [JobType.RENAME]: "rename",
   [JobType.ANALYZE_MEMORY]: "analyze_memory",
 };
@@ -214,6 +215,9 @@ export async function startFirmwareJob(host: ESPHomeCommandDialog): Promise<void
         break;
       case "analyze_memory":
         job = await host._api.firmwareAnalyzeMemory(host.configuration);
+        break;
+      case "prune":
+        job = await host._api.firmwarePruneBuildEnv();
         break;
       default:
         return;

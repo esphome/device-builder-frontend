@@ -31,6 +31,7 @@ import {
   devicesContext,
   firmwareJobsContext,
   localizeContext,
+  versionContext,
 } from "../context/index.js";
 import { primaryDialogHeaderStyles } from "../styles/dialog-header.js";
 import { espHomeStyles } from "../styles/shared.js";
@@ -89,6 +90,10 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
   @consume({ context: devicesContext, subscribe: true })
   @state()
   _devices: ConfiguredDevice[] = [];
+  @consume({ context: versionContext, subscribe: true })
+  @state()
+  private _esphomeVersion = "";
+
   @consume({ context: buildOffloadPairingsContext, subscribe: true })
   @state()
   _pairings: Map<string, PairingSummary> | null = null;
@@ -111,6 +116,7 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
   @query("#reset-peer-confirm") private _resetPeerConfirmDialog!: ESPHomeConfirmDialog;
   @query("#reset-all-peers-confirm")
   private _resetAllConfirmDialog!: ESPHomeConfirmDialog;
+  @query("#prune-confirm") private _pruneConfirmDialog!: ESPHomeConfirmDialog;
 
   // The pairing a pending remote-reset confirm targets; null when the
   // confirm dialog is closed.
@@ -145,6 +151,10 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
   // — surfaces like the header kebab can entry-point the same flow.
   openResetBuildEnv() {
     this._confirmDialog.open();
+  }
+
+  openPruneBuildEnv() {
+    this._pruneConfirmDialog.open();
   }
 
   // Same entry-point shape for the REMOTE reset, gated on the pairing
@@ -284,6 +294,15 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
         message=${this._localize("firmware_jobs.reset_all_peers_confirm_message")}
         @confirm=${this._onResetAllPeersConfirmed}
       ></esphome-confirm-dialog>
+      <esphome-confirm-dialog
+        id="prune-confirm"
+        heading=${this._localize("firmware_jobs.prune_confirm_title")}
+        confirm-label=${this._localize("firmware_jobs.prune_confirm_button")}
+        message=${this._localize("firmware_jobs.prune_confirm_message", {
+          version: this._esphomeVersion,
+        })}
+        @confirm=${this._onPruneConfirmed}
+      ></esphome-confirm-dialog>
     `;
   }
 
@@ -322,6 +341,19 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
       return;
     }
     // Drop the user into the log viewer so they can watch the wipe.
+    this._commandDialog.followJob(job, this._jobDisplayName(job));
+  };
+
+  private _onPruneConfirmed = async () => {
+    let job: FirmwareJob;
+    try {
+      job = await this._api.firmwarePruneBuildEnv();
+    } catch (err) {
+      notifyError(
+        this._localize("firmware_jobs.prune_failed", { detail: getErrorMessage(err) })
+      );
+      return;
+    }
     this._commandDialog.followJob(job, this._jobDisplayName(job));
   };
 

@@ -40,3 +40,11 @@ export function firmwareOffersOtaEncryption(deployed: string): boolean {
 export function toolchainAcceptsOtaEncryption(esphomeVersion: string): boolean {
   return versionAtLeast(releaseLine(esphomeVersion), OTA_ENCRYPTION_OFFER_VERSION);
 }
+
+/** First esphome with the `esphome prune` command. */
+export const PRUNE_VERSION = "2026.12.0";
+
+/** Whether the dashboard's own esphome has `esphome prune`; that line's prereleases do. */
+export function toolchainHasPrune(esphomeVersion: string): boolean {
+  return versionAtLeast(releaseLine(esphomeVersion), PRUNE_VERSION);
+}

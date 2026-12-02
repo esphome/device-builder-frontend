@@ -16,7 +16,7 @@ import type {
   RemoteBuildPeer,
 } from "../api/types/remote-build.js";
 import { CLEANUP_TTL_DEFAULT_SECONDS } from "../api/types/remote-build.js";
-import { type ExperienceLevel, Theme } from "../api/types/system.js";
+import { type DiskUsage, type ExperienceLevel, Theme } from "../api/types/system.js";
 import { defaultLocalize, loadLocalize, type LocalizeFunc } from "../common/localize.js";
 import type { RemoteBuildJobState } from "../context/index.js";
 import {
@@ -36,6 +36,8 @@ import {
   desktopVersionContext,
   devicesContext,
   devicesLoadedContext,
+  diskUsageContext,
+  diskUsageFailedContext,
   experienceLevelContext,
   expertModeContext,
   firmwareJobsContext,
@@ -73,7 +75,7 @@ import {
   markSerialActivity,
   SerialConnectAnnouncements,
 } from "../util/serial-reacquire.js";
-import { onLoginSubmit } from "./app-shell/auth.js";
+import { onAuthRequired, onLoginSubmit } from "./app-shell/auth.js";
 import {
   connectionOverlayStyles,
   ReconnectPillGate,
@@ -233,6 +235,8 @@ export class ESPHomeApp extends LitElement {
     string,
     OffloaderAlertSnapshotEntry
   > | null = null;
+  @provide({ context: diskUsageContext }) @state() _diskUsage: DiskUsage | null = null;
+  @provide({ context: diskUsageFailedContext }) @state() _diskUsageFailed = false;
   @provide({ context: buildOffloadJobsContext }) @state() _buildOffloadJobs: Map<
     string,
     RemoteBuildJobState
@@ -432,11 +436,7 @@ export class ESPHomeApp extends LitElement {
       this._apiConnected = true;
       void this._api.ready.then(() => this._afterAuthenticated());
     };
-    this._api.onAuthRequired = () => {
-      this._authState = "needs-login";
-      this._authError = null;
-      this._rateLimitedUntil = 0;
-    };
+    this._api.onAuthRequired = () => onAuthRequired(this);
     this._api.onDisconnected = () => {
       console.warn("WebSocket disconnected, will auto-reconnect...");
       this._apiConnected = false;
@@ -561,6 +561,8 @@ export class ESPHomeApp extends LitElement {
       <esphome-update-all-dialog></esphome-update-all-dialog>
       <esphome-desktop-update-dialog></esphome-desktop-update-dialog>
       <esphome-settings-dialog
+        @open-reset-build-env=${() => this._firmwareJobsDialog?.openResetBuildEnv()}
+        @open-prune-build-env=${() => this._firmwareJobsDialog?.openPruneBuildEnv()}
         @open-reset-peer-build-env=${(e: CustomEvent<{ pin_sha256: string }>) =>
           this._firmwareJobsDialog?.openResetPeerBuildEnv(e.detail.pin_sha256)}
         @set-theme=${(e: CustomEvent<string>) => onSetTheme(this, e)}
