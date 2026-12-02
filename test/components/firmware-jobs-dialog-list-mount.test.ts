@@ -18,7 +18,7 @@ import { JobStatus } from "../../src/api/types/firmware-jobs.js";
 import { ESPHomeFirmwareJobsDialog } from "../../src/components/firmware-jobs-dialog.js";
 
 describe("firmware-jobs-dialog list mounting", () => {
-  it("renders no rows while closed, rows while open, none again after hide", async () => {
+  it("renders no rows while closed, rows while open and hiding, none after hide", async () => {
     const dialog = new ESPHomeFirmwareJobsDialog();
     dialog._jobs = new Map([
       ["a", makeFirmwareJob({ job_id: "a", status: JobStatus.COMPLETED })],
@@ -28,6 +28,10 @@ describe("firmware-jobs-dialog list mounting", () => {
     expect(rows()).toBe(0);
 
     dialog.open();
+    await dialog.updateComplete;
+    expect(rows()).toBe(1);
+
+    dialog.close();
     await dialog.updateComplete;
     expect(rows()).toBe(1);
 
