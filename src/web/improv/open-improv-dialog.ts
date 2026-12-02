@@ -8,6 +8,7 @@ import toast from "sonner-js";
 
 import type { LocalizeFunc } from "../../common/localize.js";
 import { isRp2CdcPort } from "../../platforms/rp2/index.js";
+import { LONG_TOAST_DURATION_MS, notifyWarning } from "../../util/notify.js";
 import { releaseControlLines } from "../../util/serial-control-lines.js";
 import { openFailureMessage } from "../../util/serial-open-error.js";
 import { openLiveSerialPort } from "../../util/serial-reacquire.js";
@@ -25,9 +26,11 @@ export interface ImprovResult {
   improv: boolean;
   /** Wi-Fi credentials were successfully provisioned on the device. */
   provisioned: boolean;
+  /** The SDK dialog opened; false when setup failed before it (already reported). */
+  shown: boolean;
 }
 
-const NO_IMPROV: ImprovResult = { improv: false, provisioned: false };
+const NO_IMPROV: ImprovResult = { improv: false, provisioned: false, shown: false };
 
 export interface ImprovOptions {
   /**
@@ -51,6 +54,17 @@ export interface ImprovOptions {
    * where nothing is re-enumerating and a dead port should fail fast.
    */
   afterReset?: boolean;
+}
+
+/** Explain a device that never answered Wi-Fi setup right after its first install. */
+export function reportSilentAfterInstall(
+  result: ImprovResult,
+  localize: LocalizeFunc
+): void {
+  if (!result.shown || result.improv) return;
+  notifyWarning(localize("web.improv.no_response_after_install"), {
+    duration: LONG_TOAST_DURATION_MS,
+  });
 }
 
 /** Reopen budget when no reset preceded the click: fail fast, not in 8 s. */
@@ -225,6 +239,7 @@ async function runImprov(
         const result: ImprovResult = {
           improv: Boolean(detail.improv),
           provisioned: Boolean(detail.provisioned),
+          shown: true,
         };
         dialogClosed();
         // Release the port only if we opened it, and resolve once it is closed

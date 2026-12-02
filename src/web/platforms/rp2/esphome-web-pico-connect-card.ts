@@ -15,6 +15,7 @@ import { cardActionsRowStyles } from "../../dashboard/card-actions-row.js";
 import {
   IMPROV_OPEN_DELAY_MS,
   openImprovDialog,
+  reportSilentAfterInstall,
 } from "../../improv/open-improv-dialog.js";
 import { PortDisconnectWatcher } from "../../util/port-disconnect-watcher.js";
 import "../../dashboard/esphome-web-card.js";
@@ -99,8 +100,9 @@ export class ESPHomeWebPicoConnectCard extends LitElement {
     // setup would open with nobody to adopt the port.
     if (!this.isConnected) return;
     // The Pico's CDC only transmits while DTR is asserted.
-    const { improv } = await openImprovDialog(port, this._localize, { keepLines: true });
-    if (improv) this._adoptPort(port);
+    const result = await openImprovDialog(port, this._localize, { keepLines: true });
+    reportSilentAfterInstall(result, this._localize);
+    if (result.improv) this._adoptPort(port);
   }
 
   protected updated(changed: Map<string, unknown>): void {

@@ -23,6 +23,7 @@ import {
   IMPROV_OPEN_DELAY_MS,
   type ImprovResult,
   openImprovDialog,
+  reportSilentAfterInstall,
 } from "../../improv/open-improv-dialog.js";
 import "../../logs/esphome-web-logs-dialog.js";
 import { openLogsPortForCard } from "../../util/pick-port-for-logs.js";
@@ -112,7 +113,7 @@ export class ESPHomeWebEspDeviceCard extends LitElement {
     // A flow switch accepted during the pause unmounted this card; Wi-Fi
     // setup would open with nobody to hand the result to.
     if (!this.isConnected) return;
-    void this._openImprov(true);
+    reportSilentAfterInstall(await this._openImprov(true), this._localize);
   }
 
   private _disconnect(): void {

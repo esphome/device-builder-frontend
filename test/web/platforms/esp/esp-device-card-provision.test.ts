@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const openImprovDialog = vi.fn((..._a: unknown[]) =>
   Promise.resolve({ improv: true, provisioned: true })
 );
+const reportSilentAfterInstall = vi.fn();
 vi.mock("../../../../src/web/improv/open-improv-dialog.js", () => ({
   openImprovDialog: (...a: unknown[]) => openImprovDialog(...a),
+  reportSilentAfterInstall: (...a: unknown[]) => reportSilentAfterInstall(...a),
   IMPROV_OPEN_DELAY_MS: 0,
 }));
 // sleep resolves instantly so the sequencing is deterministic in tests.
@@ -73,6 +75,25 @@ describe("esphome-web-esp-device-card Improv hand-off", () => {
     el.remove();
     await (el as any)._onProvisionWifi();
     expect(openImprovDialog).not.toHaveBeenCalled();
+  });
+
+  it("hands the post-install Improv result to the silent-device check", async () => {
+    const result = { improv: false, provisioned: false, shown: true };
+    openImprovDialog.mockResolvedValueOnce(result);
+    const el = await mount();
+
+    await (el as any)._onProvisionWifi();
+
+    expect(reportSilentAfterInstall).toHaveBeenCalledWith(result, expect.any(Function));
+  });
+
+  it("leaves the manual Configure Wi-Fi action out of the silent-device check", async () => {
+    const el = await mount();
+
+    (el as any)._configureWifi();
+    await Promise.resolve();
+
+    expect(reportSilentAfterInstall).not.toHaveBeenCalled();
   });
 
   it("re-dispatches Improv's replacement handle as a bubbling port-replaced event", async () => {

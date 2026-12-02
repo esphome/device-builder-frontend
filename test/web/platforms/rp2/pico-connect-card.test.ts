@@ -2,8 +2,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const openImprovDialog = vi.fn();
+const reportSilentAfterInstall = vi.fn();
 vi.mock("../../../../src/web/improv/open-improv-dialog.js", () => ({
   openImprovDialog: (...a: unknown[]) => openImprovDialog(...a),
+  reportSilentAfterInstall: (...a: unknown[]) => reportSilentAfterInstall(...a),
   IMPROV_OPEN_DELAY_MS: 0,
 }));
 vi.mock("../../../../src/util/sleep.js", () => ({ sleep: () => Promise.resolve() }));
@@ -87,6 +89,10 @@ describe("esphome-web-pico-connect-card first-time setup", () => {
 
     expect(openImprovDialog).toHaveBeenCalledOnce();
     expect((el as any)._port).toBeUndefined();
+    expect(reportSilentAfterInstall).toHaveBeenCalledWith(
+      { improv: false, provisioned: false },
+      expect.any(Function)
+    );
   });
 });
 

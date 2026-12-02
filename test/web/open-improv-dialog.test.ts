@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // The SDK module only needs to register the custom element as a side effect;
 // in happy-dom ``createElement`` yields a generic element we drive directly.
 vi.mock("@improv-wifi/serial-sdk/dist/serial-provision-dialog", () => ({}));
-vi.mock("sonner-js", () => ({ default: { error: vi.fn() } }));
+vi.mock("sonner-js", () => ({ default: { error: vi.fn(), warning: vi.fn() } }));
 // Post-reset reopen goes through openLiveSerialPort (re-enumeration retry
 // loop); stub it so the suite can hand back the cached or a fresh handle.
 const { openLiveSerialPort } = vi.hoisted(() => ({ openLiveSerialPort: vi.fn() }));
@@ -19,6 +19,7 @@ import { markOpenFailure } from "../../src/util/serial-open-error.js";
 import {
   isImprovInProgress,
   openImprovDialog,
+  reportSilentAfterInstall,
 } from "../../src/web/improv/open-improv-dialog.js";
 
 const localize: (k: string, v?: Record<string, string | number>) => string = (k) => k;
@@ -84,7 +85,11 @@ describe("openImprovDialog", () => {
     el!.dispatchEvent(
       new CustomEvent("closed", { detail: { improv: true, provisioned: true } })
     );
-    await expect(promise).resolves.toEqual({ improv: true, provisioned: true });
+    await expect(promise).resolves.toEqual({
+      improv: true,
+      provisioned: true,
+      shown: true,
+    });
   });
 
   it("counts as in progress from the first await, before any dialog mounts", async () => {
@@ -173,7 +178,11 @@ describe("openImprovDialog", () => {
     dialogEl()!.dispatchEvent(
       new CustomEvent("closed", { detail: { improv: true, provisioned: false } })
     );
-    await expect(promise).resolves.toEqual({ improv: true, provisioned: false });
+    await expect(promise).resolves.toEqual({
+      improv: true,
+      provisioned: false,
+      shown: true,
+    });
     expect(port.close).toHaveBeenCalledOnce();
   });
 
@@ -208,7 +217,11 @@ describe("openImprovDialog", () => {
       await vi.advanceTimersByTimeAsync(999);
       expect(settled).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
-      await expect(promise).resolves.toEqual({ improv: false, provisioned: false });
+      await expect(promise).resolves.toEqual({
+        improv: false,
+        provisioned: false,
+        shown: true,
+      });
       expect(close).toHaveBeenCalledOnce();
       expect(warn).toHaveBeenCalledWith("[Improv] Port close still pending; moving on");
     } finally {
@@ -239,7 +252,11 @@ describe("openImprovDialog", () => {
     await flush();
 
     dialogEl()!.dispatchEvent(new CustomEvent("closed", { detail: {} }));
-    await expect(promise).resolves.toEqual({ improv: false, provisioned: false });
+    await expect(promise).resolves.toEqual({
+      improv: false,
+      provisioned: false,
+      shown: true,
+    });
   });
 
   it("does NOT remove the dialog itself (the SDK owns removal)", async () => {
@@ -273,7 +290,11 @@ describe("openImprovDialog", () => {
     dialogEl()!.dispatchEvent(
       new CustomEvent("closed", { detail: { improv: true, provisioned: true } })
     );
-    await expect(promise).resolves.toEqual({ improv: true, provisioned: true });
+    await expect(promise).resolves.toEqual({
+      improv: true,
+      provisioned: true,
+      shown: true,
+    });
     // The handle we opened is the one we release.
     expect(fresh.close).toHaveBeenCalledOnce();
     expect(stale.close).not.toHaveBeenCalled();
@@ -290,7 +311,7 @@ describe("openImprovDialog", () => {
     await flush();
     // After port-replaced adoption the card's next click passes the fresh handle.
     const second = await openImprovDialog(fresh as unknown as SerialPort, localize);
-    expect(second).toEqual({ improv: false, provisioned: false });
+    expect(second).toEqual({ improv: false, provisioned: false, shown: false });
     expect(dialogEls().length).toBe(1);
 
     dialogEl()!.dispatchEvent(new CustomEvent("closed", { detail: {} }));
@@ -356,7 +377,7 @@ describe("openImprovDialog", () => {
     openLiveSerialPort.mockResolvedValue(theirs as unknown as SerialPort);
     const result = await openImprovDialog(stale as unknown as SerialPort, localize);
 
-    expect(result).toEqual({ improv: false, provisioned: false });
+    expect(result).toEqual({ improv: false, provisioned: false, shown: false });
     expect(toast.error).toHaveBeenCalledWith("web.improv.port_busy");
     expect(dialogEl()).toBeNull();
     expect(theirs.close).not.toHaveBeenCalled();
@@ -400,7 +421,7 @@ describe("openImprovDialog", () => {
     await flush();
 
     // The guard bailed the second call without mounting a second dialog.
-    expect(second).toEqual({ improv: false, provisioned: false });
+    expect(second).toEqual({ improv: false, provisioned: false, shown: false });
     expect(dialogEls().length).toBe(1);
 
     dialogEl()!.dispatchEvent(new CustomEvent("closed", { detail: {} }));
@@ -421,7 +442,7 @@ describe("openImprovDialog", () => {
     port.readable = { locked: true };
     const result = await openImprovDialog(port as unknown as SerialPort, localize);
 
-    expect(result).toEqual({ improv: false, provisioned: false });
+    expect(result).toEqual({ improv: false, provisioned: false, shown: false });
     expect(toast.error).toHaveBeenCalledOnce();
     expect(dialogEl()).toBeNull();
   });
@@ -431,7 +452,7 @@ describe("openImprovDialog", () => {
     openLiveSerialPort.mockResolvedValue(null);
     const result = await openImprovDialog(port as unknown as SerialPort, localize);
 
-    expect(result).toEqual({ improv: false, provisioned: false });
+    expect(result).toEqual({ improv: false, provisioned: false, shown: false });
     expect(toast.error).toHaveBeenCalledOnce();
     expect(dialogEl()).toBeNull();
   });
@@ -453,5 +474,31 @@ describe("openImprovDialog", () => {
     );
     await openImprovDialog(makePort() as unknown as SerialPort, localize, { afterReset });
     expect(toast.error).toHaveBeenCalledWith(key);
+  });
+});
+
+describe("reportSilentAfterInstall", () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it("warns when the dialog opened but the device never answered", () => {
+    reportSilentAfterInstall(
+      { improv: false, provisioned: false, shown: true },
+      localize
+    );
+    expect(toast.warning).toHaveBeenCalledWith(
+      "web.improv.no_response_after_install",
+      expect.objectContaining({ duration: expect.any(Number) })
+    );
+  });
+
+  it.each([
+    ["the device answered", { improv: true, provisioned: false, shown: true }],
+    [
+      "setup failed before the dialog",
+      { improv: false, provisioned: false, shown: false },
+    ],
+  ])("stays quiet when %s", (_, result) => {
+    reportSilentAfterInstall(result, localize);
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 });
