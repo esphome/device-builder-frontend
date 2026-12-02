@@ -11,6 +11,7 @@
 import "../_mock-webawesome.js";
 
 import type { OffloaderAlertSnapshotEntry } from "../../src/api/types/remote-build-events.js";
+import type { PairingSummary } from "../../src/api/types/remote-build.js";
 import type { DiskUsage } from "../../src/api/types/system.js";
 import type { LocalizeFunc } from "../../src/common/localize.js";
 import { ESPHomeHeaderActions } from "../../src/components/esphome-header-actions.js";
@@ -25,6 +26,7 @@ import { ESPHomeHeaderActions } from "../../src/components/esphome-header-action
 export interface HeaderMenuOverrides {
   dashboardRoute?: boolean;
   _desktopUpdateCapable?: boolean;
+  _pairings?: Map<string, PairingSummary> | null;
   _localize?: LocalizeFunc;
   _diskUsage?: DiskUsage | null;
   _offloaderAlerts?: Map<string, OffloaderAlertSnapshotEntry> | null;
