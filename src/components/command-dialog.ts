@@ -107,6 +107,7 @@ export type CommandType =
   | "validate"
   | "clean"
   | "reset"
+  | "prune"
   | "rename"
   | "analyze_memory";
 

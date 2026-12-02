@@ -844,6 +844,17 @@ describe("ESPHomeAPI — typed command wrappers", () => {
     await expect(pending).resolves.toEqual(job);
   });
 
+  it("firmwarePruneBuildEnv sends firmware/prune_build_env and returns the job", async () => {
+    const api = makeApi();
+    const ws = await connect(api);
+    const pending = api.firmwarePruneBuildEnv();
+    const sent = ws.sentAs<{ command: string; message_id: string }>(0);
+    expect(sent.command).toBe("firmware/prune_build_env");
+    const job = { job_id: "p1", job_type: "prune_build_env", configuration: "" };
+    ws.receive({ message_id: sent.message_id, result: job });
+    await expect(pending).resolves.toEqual(job);
+  });
+
   it("getEncryptionKey returns an empty string for a non-string key", async () => {
     const api = makeApi();
     const ws = await connect(api);

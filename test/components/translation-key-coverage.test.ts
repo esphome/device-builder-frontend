@@ -42,6 +42,7 @@ describe("command dialog translation keys", () => {
     validate: true,
     clean: true,
     reset: true,
+    prune: true,
     rename: true,
     analyze_memory: true,
   };

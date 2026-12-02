@@ -20,6 +20,7 @@ export enum JobType {
   INSTALL = "install",
   CLEAN = "clean",
   RESET_BUILD_ENV = "reset_build_env",
+  PRUNE_BUILD_ENV = "prune_build_env",
   RENAME = "rename",
   /** ``esphome analyze-memory``: compiles, then prints a flash / RAM report. */
   ANALYZE_MEMORY = "analyze_memory",
