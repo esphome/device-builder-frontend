@@ -1,4 +1,4 @@
-import type { ConfiguredDevice } from "../api/types/devices.js";
+import { type ConfiguredDevice, DeviceState } from "../api/types/devices.js";
 
 // Whether mDNS is the channel currently driving the device's online state.
 // Deliberately unexported: for gating the deployed identity (version /
@@ -43,6 +43,10 @@ export const showUpdateAvailable = (d: ConfiguredDevice): boolean =>
   d.update_available === true && deployedIdentityTrusted(d);
 
 // Whether the main install affordance is the one-click OTA Update: a newer
-// ESPHome, or pending changes on a device running firmware we can vouch for.
+// ESPHome, or pending changes on an online device running firmware we can
+// vouch for (the trust flag outlives reachability in mDNS-dark deployments).
 export const showOtaUpdate = (d: ConfiguredDevice): boolean =>
-  showUpdateAvailable(d) || (showPendingChanges(d) && deployedIdentityTrusted(d));
+  showUpdateAvailable(d) ||
+  (showPendingChanges(d) &&
+    deployedIdentityTrusted(d) &&
+    d.runtime_state.state === DeviceState.ONLINE);
