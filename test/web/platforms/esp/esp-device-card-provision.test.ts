@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const openImprovDialog = vi.fn((..._a: unknown[]) =>
-  Promise.resolve({ improv: true, provisioned: true })
+  Promise.resolve({ improv: true, provisioned: true, shown: true })
 );
 const reportSilentAfterInstall = vi.fn();
 vi.mock("../../../../src/web/improv/open-improv-dialog.js", () => ({

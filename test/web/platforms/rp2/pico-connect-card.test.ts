@@ -56,7 +56,7 @@ afterEach(() => {
 
 describe("esphome-web-pico-connect-card first-time setup", () => {
   it("adopts the port only after Improv confirms the device (improv === true)", async () => {
-    openImprovDialog.mockResolvedValue({ improv: true, provisioned: false });
+    openImprovDialog.mockResolvedValue({ improv: true, provisioned: false, shown: true });
     const el = await mount();
 
     await (el as any)._onPicoConnected(
@@ -80,7 +80,11 @@ describe("esphome-web-pico-connect-card first-time setup", () => {
   });
 
   it("does NOT adopt when Improv was not detected (improv === false)", async () => {
-    openImprovDialog.mockResolvedValue({ improv: false, provisioned: false });
+    openImprovDialog.mockResolvedValue({
+      improv: false,
+      provisioned: false,
+      shown: true,
+    });
     const el = await mount();
 
     await (el as any)._onPicoConnected(
@@ -90,7 +94,7 @@ describe("esphome-web-pico-connect-card first-time setup", () => {
     expect(openImprovDialog).toHaveBeenCalledOnce();
     expect((el as any)._port).toBeUndefined();
     expect(reportSilentAfterInstall).toHaveBeenCalledWith(
-      { improv: false, provisioned: false },
+      { improv: false, provisioned: false, shown: true },
       expect.any(Function),
       "web.improv.no_response_after_install_pico"
     );
