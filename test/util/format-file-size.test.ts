@@ -9,10 +9,12 @@ import {
 } from "../../src/common/localize.js";
 import { formatFileSize } from "../../src/util/format-file-size.js";
 
+let addedDe = false;
+
 afterEach(() => {
   clearStoredLocale();
-  const i = AVAILABLE_LOCALES.indexOf("de");
-  if (i !== -1) AVAILABLE_LOCALES.splice(i, 1);
+  if (addedDe) AVAILABLE_LOCALES.splice(AVAILABLE_LOCALES.indexOf("de"), 1);
+  addedDe = false;
 });
 
 describe("formatFileSize", () => {
@@ -41,7 +43,10 @@ describe("formatFileSize", () => {
   });
 
   it("uses the active locale's decimal separator", () => {
-    AVAILABLE_LOCALES.push("de");
+    if (!AVAILABLE_LOCALES.includes("de")) {
+      AVAILABLE_LOCALES.push("de");
+      addedDe = true;
+    }
     writeStoredLocale("de");
     expect(formatFileSize(512)).toBe("512 B");
     expect(formatFileSize(1023)).toBe("1.023 B");
