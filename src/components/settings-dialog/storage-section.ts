@@ -1,5 +1,5 @@
 import { consume } from "@lit/context";
-import { mdiAlertOutline, mdiCogRefresh } from "@mdi/js";
+import { mdiAlertOutline, mdiCogRefresh, mdiDeleteSweep } from "@mdi/js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -12,6 +12,7 @@ import {
   diskUsageContext,
   diskUsageFailedContext,
   localizeContext,
+  versionContext,
 } from "../../context/index.js";
 import { espHomeStyles } from "../../styles/shared.js";
 import {
@@ -21,6 +22,7 @@ import {
   percentOf,
   toolchainAndCacheBytes,
 } from "../../util/disk-usage.js";
+import { toolchainHasPrune } from "../../util/esphome-version.js";
 import { fireEvent } from "../../util/fire-event.js";
 import { formatFileSize } from "../../util/format-file-size.js";
 import { registerMdiIcons } from "../../util/register-icons.js";
@@ -29,7 +31,11 @@ import { settingsRowStyles, settingsSharedStyles } from "./shared-styles.js";
 
 import "@home-assistant/webawesome/dist/components/icon/icon.js";
 
-registerMdiIcons({ "alert-outline": mdiAlertOutline, "cog-refresh": mdiCogRefresh });
+registerMdiIcons({
+  "alert-outline": mdiAlertOutline,
+  "cog-refresh": mdiCogRefresh,
+  "delete-sweep": mdiDeleteSweep,
+});
 
 // Rows listed under Device builds; the total covers every build.
 const LARGEST_BUILDS = 5;
@@ -60,6 +66,10 @@ export class ESPHomeSettingsStorage extends LitElement {
   @consume({ context: devicesContext, subscribe: true })
   @state()
   private _devices: ConfiguredDevice[] = [];
+
+  @consume({ context: versionContext, subscribe: true })
+  @state()
+  private _esphomeVersion = "";
 
   static styles = [
     espHomeStyles,
@@ -168,8 +178,12 @@ export class ESPHomeSettingsStorage extends LitElement {
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      .reset-btn {
-        align-self: flex-start;
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--wa-space-xs);
+      }
+      .action-btn {
         display: inline-flex;
         align-items: center;
         gap: 6px;
@@ -183,7 +197,7 @@ export class ESPHomeSettingsStorage extends LitElement {
         cursor: pointer;
         white-space: nowrap;
       }
-      .reset-btn:hover {
+      .action-btn:hover {
         background: var(--wa-color-surface-lowered);
       }
     `,
@@ -224,10 +238,20 @@ export class ESPHomeSettingsStorage extends LitElement {
           </div>
           <span class="size">${formatFileSize(toolchainAndCacheBytes(usage))}</span>
         </div>
-        <button class="reset-btn" @click=${this._onResetBuildEnv}>
-          <wa-icon library="mdi" name="cog-refresh"></wa-icon>
-          ${this._localize("layout.reset_build_env")}
-        </button>
+        <div class="actions">
+          ${
+            toolchainHasPrune(this._esphomeVersion)
+              ? html`<button class="action-btn prune-btn" @click=${this._onPruneBuildEnv}>
+                  <wa-icon library="mdi" name="delete-sweep"></wa-icon>
+                  ${this._localize("settings.storage_prune")}
+                </button>`
+              : nothing
+          }
+          <button class="action-btn reset-btn" @click=${this._onResetBuildEnv}>
+            <wa-icon library="mdi" name="cog-refresh"></wa-icon>
+            ${this._localize("layout.reset_build_env")}
+          </button>
+        </div>
       </div>
       ${
         usage.remote_builds_bytes > 0
@@ -342,6 +366,10 @@ export class ESPHomeSettingsStorage extends LitElement {
 
   private _onResetBuildEnv() {
     fireEvent(this, "open-reset-build-env");
+  }
+
+  private _onPruneBuildEnv() {
+    fireEvent(this, "open-prune-build-env");
   }
 }
 

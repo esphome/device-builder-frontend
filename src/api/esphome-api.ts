@@ -1515,6 +1515,11 @@ export class ESPHomeAPI {
     return this.sendCommand<FirmwareJob>("firmware/reset_build_env");
   }
 
+  /** Queue an ``esphome prune`` job (removes the installs esphome no longer uses). */
+  async firmwarePruneBuildEnv(): Promise<FirmwareJob> {
+    return this.sendCommand<FirmwareJob>("firmware/prune_build_env");
+  }
+
   /** Queue compile for multiple devices. */
   async firmwareCompileBulk(configurations: string[]): Promise<FirmwareJob[]> {
     return this.sendCommand<FirmwareJob[]>("firmware/compile_bulk", { configurations });

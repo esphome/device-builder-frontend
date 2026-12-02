@@ -36,6 +36,7 @@ interface Internals {
   _usage: DiskUsage | null;
   _failed: boolean;
   _devices: ConfiguredDevice[];
+  _esphomeVersion: string;
 }
 
 async function render(state: Partial<Internals>): Promise<ShadowRoot> {
@@ -126,5 +127,19 @@ describe("esphome-settings-storage", () => {
     root.host.addEventListener("open-reset-build-env", seen);
     root.querySelector<HTMLButtonElement>(".reset-btn")!.click();
     expect(seen).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks app-shell to open the prune confirm", async () => {
+    const root = await render({ _usage: usage(), _esphomeVersion: "2026.12.0" });
+    const seen = vi.fn();
+    root.host.addEventListener("open-prune-build-env", seen);
+    root.querySelector<HTMLButtonElement>(".prune-btn")!.click();
+    expect(seen).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers no prune on an esphome without the command", async () => {
+    const root = await render({ _usage: usage(), _esphomeVersion: "2026.11.2" });
+    expect(root.querySelector(".prune-btn")).toBeNull();
+    expect(root.querySelector(".reset-btn")).not.toBeNull();
   });
 });
