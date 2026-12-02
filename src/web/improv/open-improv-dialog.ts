@@ -1,9 +1,9 @@
 // Type-only import: pulls in the SDK's HTMLElementTagNameMap augmentation
 // (so ``document.createElement`` is typed and ``.port`` is assignable) with no
 // runtime cost. The element itself is registered by the dynamic import below,
-// which rspack code-splits into its own chunk (it drags in the MWC component
-// set, kept out of the entry bundle).
-import type {} from "improv-wifi-serial-sdk/dist/serial-provision-dialog";
+// which rspack code-splits into its own chunk (it drags in the @material/web
+// component set, kept out of the entry bundle).
+import type {} from "@improv-wifi/serial-sdk/dist/serial-provision-dialog";
 import toast from "sonner-js";
 
 import type { LocalizeFunc } from "../../common/localize.js";
@@ -207,7 +207,7 @@ async function runImprov(
   // would otherwise throw out of a ``void openImprovDialog(...)`` call as an
   // unhandled rejection and leave the port we opened dangling.
   try {
-    await import("improv-wifi-serial-sdk/dist/serial-provision-dialog");
+    await import("@improv-wifi/serial-sdk/dist/serial-provision-dialog");
   } catch {
     if (weOpened) void port.close().catch(() => {});
     toast.error(localize("web.improv.load_failed"));

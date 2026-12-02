@@ -37,6 +37,9 @@ importers:
       '@home-assistant/webawesome':
         specifier: 3.7.0
         version: 3.7.0(@floating-ui/utils@0.2.11)(@types/react@19.2.14)
+      '@improv-wifi/serial-sdk':
+        specifier: ^3.0.1
+        version: 3.0.1
       '@lezer/common':
         specifier: ^1.5.6
         version: 1.5.6
@@ -73,9 +76,6 @@ importers:
       fflate:
         specifier: ^0.8.3
         version: 0.8.3
-      improv-wifi-serial-sdk:
-        specifier: ^2.10.0
-        version: 2.10.0
       intl-messageformat:
         specifier: ^12.2.1
         version: 12.2.1
@@ -272,6 +272,9 @@ packages:
   '@humanwhocodes/retry@0.4.3':
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
+
+  '@improv-wifi/serial-sdk@3.0.1':
+    resolution: {integrity: sha512-rWJPG7FEM79AxDdBBA4GXIVrFFh/D6TLvpN4aj9PVBKHHhYldlVmOW1o0O9p0YD4sJJqy4UWGUwrK72jhnDtYw==}
 
   '@isaacs/nonrecursive-glob-match@1.1.0':
     resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
@@ -1041,10 +1044,6 @@ packages:
     resolution: {integrity: sha512-0c3zcBRlWmcKhcIQWckzkYncJRv5HHB8O32wO/FcWL8DDXWDJgiEF6SX9ThbTv5h/eZ+xJK+VvDjjQ+cQJhp3Q==}
     engines: {node: '>= 4'}
 
-  improv-wifi-serial-sdk@2.10.0:
-    resolution: {integrity: sha512-4s2kMZ2A+vllOUENnfeyjzjF+s60HqrWwD3vxOR/+uOigIUdE7AUMZE9rbPmDPOoWlvOfvClPEvPBM+Lr2P3TQ==}
-    deprecated: Moved to @improv-wifi/serial-sdk
-
   imurmurhash@0.1.4:
     resolution: {integrity: sha512-JmXMZ6wuvDmLiHEml9ykzqO6lwFbof0GG4IkcGaENdCRDDmMVnny7s5HsIgHCbaq0w2MyPhDqkhTUgS2LU2PHA==}
     engines: {node: '>=0.8.19'}
@@ -1650,6 +1649,11 @@ snapshots:
   '@humanwhocodes/module-importer@1.0.1': {}
 
   '@humanwhocodes/retry@0.4.3': {}
+
+  '@improv-wifi/serial-sdk@3.0.1':
+    dependencies:
+      '@material/web': 2.5.0
+      tslib: 2.9.1
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
@@ -2329,11 +2333,6 @@ snapshots:
   ignore@5.3.2: {}
 
   ignore@7.0.17: {}
-
-  improv-wifi-serial-sdk@2.10.0:
-    dependencies:
-      '@material/web': 2.5.0
-      tslib: 2.9.1
 
   imurmurhash@0.1.4: {}
 
