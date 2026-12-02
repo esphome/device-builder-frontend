@@ -151,22 +151,24 @@ export function formatMinSec(seconds: number | null): string {
  *
  * Mirrors the ``RelativeTimeFormat`` cache above, just keyed on the
  * joint of language + ``maximumFractionDigits`` +
- * ``minimumIntegerDigits`` so call sites don't share each other's
- * precision or padding.
+ * ``minimumIntegerDigits`` + ``minimumFractionDigits`` so call sites
+ * don't share each other's precision or padding.
  */
 const numberFormatterCache = new Map<string, Intl.NumberFormat>();
 
 export function getNumberFormatter(
   language: string | undefined,
   maximumFractionDigits: number,
-  minimumIntegerDigits?: number
+  minimumIntegerDigits?: number,
+  minimumFractionDigits?: number
 ): Intl.NumberFormat {
-  const key = `${language ?? "default"}|${maximumFractionDigits}|${minimumIntegerDigits ?? ""}`;
+  const key = `${language ?? "default"}|${maximumFractionDigits}|${minimumIntegerDigits ?? ""}|${minimumFractionDigits ?? ""}`;
   let formatter = numberFormatterCache.get(key);
   if (formatter === undefined) {
     formatter = new Intl.NumberFormat(language, {
       maximumFractionDigits,
       minimumIntegerDigits,
+      minimumFractionDigits,
     });
     numberFormatterCache.set(key, formatter);
   }

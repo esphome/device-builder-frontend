@@ -1,5 +1,19 @@
-import { describe, expect, it } from "vitest";
+/**
+ * @vitest-environment happy-dom
+ */
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  AVAILABLE_LOCALES,
+  clearStoredLocale,
+  writeStoredLocale,
+} from "../../src/common/localize.js";
 import { formatFileSize } from "../../src/util/format-file-size.js";
+
+afterEach(() => {
+  clearStoredLocale();
+  const i = AVAILABLE_LOCALES.indexOf("de");
+  if (i !== -1) AVAILABLE_LOCALES.splice(i, 1);
+});
 
 describe("formatFileSize", () => {
   it("formats bytes", () => {
@@ -11,7 +25,7 @@ describe("formatFileSize", () => {
   it("formats kilobytes with one decimal", () => {
     expect(formatFileSize(1024)).toBe("1.0 KB");
     expect(formatFileSize(1536)).toBe("1.5 KB");
-    expect(formatFileSize(1024 * 1024 - 1)).toBe("1024.0 KB");
+    expect(formatFileSize(1024 * 1024 - 1)).toBe("1,024.0 KB");
   });
 
   it("formats megabytes with one decimal", () => {
@@ -21,8 +35,16 @@ describe("formatFileSize", () => {
   });
 
   it("formats gigabytes with one decimal", () => {
-    expect(formatFileSize(1024 * 1024 * 1024 - 1)).toBe("1024.0 MB");
+    expect(formatFileSize(1024 * 1024 * 1024 - 1)).toBe("1,024.0 MB");
     expect(formatFileSize(1024 * 1024 * 1024)).toBe("1.0 GB");
     expect(formatFileSize(4.5 * 1024 * 1024 * 1024)).toBe("4.5 GB");
+  });
+
+  it("uses the active locale's decimal separator", () => {
+    AVAILABLE_LOCALES.push("de");
+    writeStoredLocale("de");
+    expect(formatFileSize(1536)).toBe("1,5 KB");
+    expect(formatFileSize(224.1 * 1024 * 1024 * 1024)).toBe("224,1 GB");
+    expect(formatFileSize(1862.6 * 1024 * 1024 * 1024)).toBe("1.862,6 GB");
   });
 });
