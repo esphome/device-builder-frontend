@@ -8,6 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../src/util/notify.js", () => ({
+  LONG_TOAST_DURATION_MS: 8000,
   notifySuccess: vi.fn(),
   notifyError: vi.fn(),
 }));
@@ -200,10 +201,10 @@ describe("reset all build servers", () => {
     expect(notifySuccess).toHaveBeenCalledTimes(1);
     // The modal would hide the error toast, so the list waits for the user.
     expect(open).not.toHaveBeenCalled();
-    const options = vi.mocked(notifySuccess).mock.calls[0][1] as {
-      action: { onClick: () => void };
+    const options = vi.mocked(notifySuccess).mock.calls[0][1] as unknown as {
+      action: { onClick: (event: MouseEvent) => void };
     };
-    options.action.onClick();
+    options.action.onClick(new MouseEvent("click"));
     expect(open).toHaveBeenCalledTimes(1);
   });
 
