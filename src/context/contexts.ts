@@ -47,6 +47,15 @@ export const resolvedPlatformsContext = createContext<readonly string[]>(
   Symbol("esphome-resolved-platforms")
 );
 
+/** Whether the field secret controls (picker, inline value editor) apply to
+ *  the device being edited, provided by the device page. They read and write
+ *  the top-level ``secrets.yaml``; a device below ``devices/`` takes its
+ *  ``!secret`` values from the one in its own folder, so it gets ``false``.
+ *  Unprovided, the consumer's default (``true``) applies. */
+export const secretControlsContext = createContext<boolean>(
+  Symbol("esphome-secret-controls")
+);
+
 /** Context for the ESPHome version string. */
 export const versionContext = createContext<string>(Symbol("esphome-version"));
 

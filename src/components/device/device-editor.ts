@@ -20,6 +20,7 @@ import {
   NO_INSTANCE_ERRORS,
 } from "../../util/backend-field-errors.js";
 import { effectiveDeviceLayout } from "../../util/editor-layout.js";
+import { fileNameOf } from "../../util/file-paths.js";
 import { fireEvent } from "../../util/fire-event.js";
 import { notifyError, notifyWarning } from "../../util/notify.js";
 import { registerMdiIcons } from "../../util/register-icons.js";
@@ -107,6 +108,10 @@ export class ESPHomeDeviceEditor extends LitElement {
    *  "just created" welcome banner above the next-step panels. */
   @property({ type: Boolean })
   justCreated = false;
+
+  /** The device's load error from the device list, or empty. */
+  @property({ attribute: false })
+  loadError = "";
 
   /** Prebuilt device web-UI URL; empty hides the actions-menu item. */
   @property({ attribute: false })
@@ -316,8 +321,10 @@ export class ESPHomeDeviceEditor extends LitElement {
               <h2 class="editor-header-title truncate">${title}</h2>
               ${
                 this.configuration && !compactHeader
-                  ? html`<span class="editor-header-file truncate"
-                      >${this.configuration}</span
+                  ? html`<span
+                      class="editor-header-file truncate"
+                      title=${this.configuration}
+                      >${fileNameOf(this.configuration)}</span
                     >`
                   : nothing
               }
@@ -384,6 +391,7 @@ export class ESPHomeDeviceEditor extends LitElement {
                 .focusYamlPath=${this.focusYamlPath}
                 .backendErrors=${this.backendErrors}
                 .justCreated=${this.justCreated}
+                .loadError=${this.loadError}
                 .yamlPaneVisible=${effectiveLayout !== "left"}
                 @show-yaml-editor=${this._onShowYamlEditor}
               ></esphome-device-board-info>

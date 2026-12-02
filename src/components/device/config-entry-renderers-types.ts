@@ -32,6 +32,10 @@ export interface RenderCtx {
    *  (``<hostname>__ota_password``). Empty outside a device context (e.g. the
    *  add-component preview). */
   deviceName?: string;
+  /** False hides the ``!secret`` picker (a ``!secret`` value then shows as a
+   *  hint): it reads and writes the top-level ``secrets.yaml``, but a device
+   *  below ``devices/`` takes its secrets from the one in its own folder. */
+  secretControls?: boolean;
   board: BoardCatalogEntry | null;
   /** ``{provider_key: [allowed_mode_flags]}`` scoping the long-form pin Mode
    *  checkboxes per external provider; absent provider / native pin → all flags. */

@@ -11,7 +11,7 @@ import {
 import { notifyError } from "../../util/notify.js";
 import { sleep } from "../../util/sleep.js";
 
-// Decode the :id path param, falling back to the raw value on URIError so a
+// Decode a wildcard path param, falling back to the raw value on URIError so a
 // malformed % sequence doesn't crash the whole router — the device page's
 // "not found" empty state is the right UX for a broken URL.
 function decodeIdParam(id: string | undefined): string {
@@ -170,7 +170,9 @@ export function createRouter(
         html`<esphome-page-file .path=${decodeIdParam(params[0])}></esphome-page-file>`,
     },
     {
-      path: withBase("/device/:id"),
+      // ``:id+`` spans slashes (a nested ``devices/lights/x.yaml`` keeps them)
+      // yet needs a non-empty id, so a bare ``/device/`` stays unmatched.
+      path: withBase("/device/:id+"),
       enter: () =>
         lazyEnter(
           () => import(/* webpackPrefetch: true */ "../../pages/device.js"),

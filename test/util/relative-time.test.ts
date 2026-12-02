@@ -129,6 +129,15 @@ describe("getNumberFormatter", () => {
     expect(enOne.format(94.8)).toBe("94.8");
   });
 
+  it("keys on minimum fraction digits", () => {
+    const plain = getNumberFormatter("en", 1);
+    const fixed = getNumberFormatter("en", 1, undefined, 1);
+    expect(fixed).not.toBe(plain);
+    expect(fixed).toBe(getNumberFormatter("en", 1, undefined, 1));
+    expect(plain.format(2)).toBe("2");
+    expect(fixed.format(2)).toBe("2.0");
+  });
+
   it("does not crash without a language argument", () => {
     expect(() => getNumberFormatter(undefined, 0)).not.toThrow();
   });

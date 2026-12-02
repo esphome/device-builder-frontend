@@ -248,6 +248,15 @@ export class ESPHomeDeviceDrawerContent extends LitElement {
           true
         )}
         ${renderRow("text-short", this._localize("dashboard.drawer_comment"), d.comment)}
+        ${
+          d.load_error
+            ? renderRow(
+                "alert-circle-outline",
+                this._localize("dashboard.drawer_load_error"),
+                d.load_error
+              )
+            : nothing
+        }
       </div>
 
       ${renderConfigHashSection(d, this._localize)}

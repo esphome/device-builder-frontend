@@ -244,6 +244,14 @@ export const tableCellStyles = css`
   .cell-config {
     color: var(--wa-color-text-quiet);
   }
+  .cell-config .config-folder {
+    opacity: 0.7;
+  }
+  .cell-load-error {
+    margin-inline-start: 4px;
+    vertical-align: middle;
+    color: var(--wa-color-danger-on-quiet);
+  }
 
   .cell-actions {
     display: inline-flex;

@@ -137,6 +137,17 @@ describe("security-notice — render", () => {
     expect(el.shadowRoot!.querySelector(".notice")).toBeNull();
   });
 
+  it("renders nothing for a device below devices/, whose secrets live in its folder", async () => {
+    // The fix would store the key in the top-level secrets.yaml, which this
+    // device's `!secret` doesn't read.
+    const { el, inner } = make("api", "api:\n  id: api_server\n", 1);
+    inner.configuration = "devices/lights/desk.yaml";
+    inner._devices = [{ name: "desk", configuration: "devices/lights/desk.yaml" }];
+    document.body.appendChild(el);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".notice")).toBeNull();
+  });
+
   it("disables the CTA until the device name resolves", async () => {
     const { el, inner } = await mount("api", "api:\n  id: api_server\n", 1); // no devices
     expect(el.shadowRoot!.querySelector<HTMLButtonElement>(".cta")!.disabled).toBe(true);

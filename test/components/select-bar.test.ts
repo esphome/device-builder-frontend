@@ -127,3 +127,55 @@ describe("esphome-select-bar update split button", () => {
     expect(caretOf(el).getAttribute("aria-expanded")).toBe("false");
   });
 });
+
+describe("esphome-select-bar archive button", () => {
+  beforeEach(() => {
+    document.body.replaceChildren();
+  });
+
+  function archiveButton(el: ESPHomeSelectBar): HTMLButtonElement {
+    return el
+      .shadowRoot!.querySelector('wa-icon[name="archive-outline"]')!
+      .closest("button")!;
+  }
+
+  it("is enabled for a selection the backend can archive", async () => {
+    expect(archiveButton(await mount()).disabled).toBe(false);
+  });
+
+  it("explains a nested-device block to keyboard and screen-reader users", async () => {
+    const el = await mount();
+    el.archiveDisabled = true;
+    await el.updateComplete;
+    const btn = archiveButton(el);
+    // aria-disabled, not native disabled, so the button stays focusable.
+    expect(btn.disabled).toBe(false);
+    expect(btn.getAttribute("aria-disabled")).toBe("true");
+    expect(btn.getAttribute("title")).toBe("dashboard.archive_selected_nested");
+    const reason = el.shadowRoot!.getElementById(btn.getAttribute("aria-describedby")!)!;
+    expect(reason.textContent!.trim()).toBe("dashboard.archive_selected_nested");
+  });
+
+  it("does not fire archive-selected while blocked, and fires when allowed", async () => {
+    const el = await mount();
+    const fired = vi.fn();
+    el.addEventListener("archive-selected", fired);
+    el.archiveDisabled = true;
+    await el.updateComplete;
+    archiveButton(el).click();
+    expect(fired).not.toHaveBeenCalled();
+    el.archiveDisabled = false;
+    await el.updateComplete;
+    archiveButton(el).click();
+    expect(fired).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no tooltip or description while archive is allowed", async () => {
+    const el = await mount();
+    const btn = archiveButton(el);
+    expect(btn.hasAttribute("title")).toBe(false);
+    expect(btn.hasAttribute("aria-disabled")).toBe(false);
+    expect(btn.hasAttribute("aria-describedby")).toBe(false);
+    expect(el.shadowRoot!.querySelector(".visually-hidden")).toBeNull();
+  });
+});
