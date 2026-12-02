@@ -45,6 +45,22 @@ describe("device-card comment", () => {
   });
 });
 
+describe("device-card load error", () => {
+  it("renders the load error under the filename", async () => {
+    const error = "devices/alarm.yaml uses !secret but devices/secrets.yaml is missing";
+    const el = await mount({ loadError: error });
+    const node = el.shadowRoot!.querySelector<HTMLElement>(".device-load-error")!;
+    expect(node.textContent).toContain(error);
+    expect(node.title).toBe(error);
+    expect(node.getAttribute("role")).toBe("note");
+  });
+
+  it("renders no load error node when the device has none", async () => {
+    const el = await mount({});
+    expect(el.shadowRoot!.querySelector(".device-load-error")).toBeNull();
+  });
+});
+
 describe("device-card configuration line", () => {
   it("shows a nested configuration's file name with the full path as its title", async () => {
     const el = await mount({ configuration: "devices/lights/desk.yaml" });

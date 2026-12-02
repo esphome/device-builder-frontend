@@ -92,6 +92,8 @@ export interface ConfiguredDevice {
   friendly_name: string;
   configuration: string;
   comment: string | null;
+  /** Why the device can't be built as it stands, or empty. */
+  load_error?: string;
   /** Optional ``esphome.area`` from the YAML — a free-form
    *  room / location label (the same key Home Assistant uses as
    *  a device-area hint). Empty string when the YAML doesn't

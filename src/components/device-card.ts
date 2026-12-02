@@ -1,5 +1,6 @@
 import { consume } from "@lit/context";
 import {
+  mdiAlertCircleOutline,
   mdiCancel,
   mdiCheckboxBlankOutline,
   mdiCheckboxMarked,
@@ -50,6 +51,7 @@ import "@home-assistant/webawesome/dist/components/spinner/spinner.js";
 import "@home-assistant/webawesome/dist/components/tooltip/tooltip.js";
 
 registerMdiIcons({
+  "alert-circle-outline": mdiAlertCircleOutline,
   cancel: mdiCancel,
   "check-circle": mdiCheckCircle,
   "checkbox-blank-outline": mdiCheckboxBlankOutline,
@@ -92,6 +94,7 @@ export class ESPHomeDeviceCard extends LitElement {
   @property() configuration = "";
   // ``esphome.comment`` from the YAML — free-form user text.
   @property({ attribute: false }) comment = "";
+  @property({ attribute: false }) loadError = "";
   @property() state: DeviceState = DeviceState.UNKNOWN;
   // Truthy name_add_mac_suffix in the YAML — OFFLINE/UNKNOWN verdicts
   // are meaningless for such a device, so the badge shows "No status".
@@ -271,6 +274,14 @@ export class ESPHomeDeviceCard extends LitElement {
                   >
                     <wa-icon library="mdi" name="comment-text-outline"></wa-icon>
                     <span class="truncate">${this.comment}</span>
+                  </p>`
+                : nothing
+            }
+            ${
+              this.loadError
+                ? html`<p class="device-load-error" role="note" title=${this.loadError}>
+                    <wa-icon library="mdi" name="alert-circle-outline"></wa-icon>
+                    <span class="truncate">${this.loadError}</span>
                   </p>`
                 : nothing
             }

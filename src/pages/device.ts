@@ -1599,6 +1599,7 @@ export class ESPHomePageDevice extends LitElement {
           this._selectedFromLine
         )}
         .justCreated=${this._justCreated}
+        .loadError=${this._device?.load_error ?? ""}
         @just-created-dismiss=${this._dismissJustCreated}
         @request-install=${this._saveThenInstall}
         @request-migrate-config=${this._onMigrateConfig}

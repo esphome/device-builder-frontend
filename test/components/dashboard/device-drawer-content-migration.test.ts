@@ -35,3 +35,17 @@ describe("drawer migration badge", () => {
     expect(el.shadowRoot!.querySelector(".status-badge--migration")).toBeNull();
   });
 });
+
+describe("drawer load error row", () => {
+  it("shows the device's load error", async () => {
+    const error = "kitchen.yaml shares its file name with devices/kitchen.yaml";
+    const { el } = await mountDrawerContent(makeConfiguredDevice({ load_error: error }));
+    expect(el.shadowRoot!.textContent).toContain("dashboard.drawer_load_error");
+    expect(el.shadowRoot!.textContent).toContain(error);
+  });
+
+  it("is absent without one", async () => {
+    const { el } = await mountDrawerContent();
+    expect(el.shadowRoot!.textContent).not.toContain("dashboard.drawer_load_error");
+  });
+});

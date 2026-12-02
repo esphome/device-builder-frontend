@@ -1,5 +1,6 @@
 import { consume } from "@lit/context";
 import {
+  mdiAlertCircleOutline,
   mdiArrowLeft,
   mdiClose,
   mdiOpenInNew,
@@ -31,6 +32,8 @@ import type { ESPHomeAddComponentDialog } from "./add-component-dialog.js";
 import type { ESPHomeChangeBoardDialog } from "./change-board-dialog.js";
 import { isEmptyToPopulatedYamlChange } from "./device-board-info-helpers.js";
 import { deviceBoardInfoStyles } from "./device-board-info.styles.js";
+import { renderNoticeBanner } from "./notice-banner.js";
+import { noticeBannerStyles } from "./notice-banner.styles.js";
 import type { SectionEditor } from "./section-editor.js";
 import { SECTION_ICON } from "./section-icons.js";
 
@@ -46,6 +49,7 @@ import "./change-board-dialog.js";
 import "./device-section-config.js";
 
 registerMdiIcons({
+  "alert-circle-outline": mdiAlertCircleOutline,
   "open-in-new": mdiOpenInNew,
   "arrow-left": mdiArrowLeft,
   close: mdiClose,
@@ -114,6 +118,10 @@ export class ESPHomeDeviceBoardInfo extends LitElement {
   /** The selected section's backend errors; forwarded to the section editor. */
   @property({ attribute: false })
   backendErrors: InstanceBackendErrors = NO_INSTANCE_ERRORS;
+
+  /** The device's load error from the device list, or empty. */
+  @property({ attribute: false })
+  loadError = "";
 
   @query("esphome-device-section-config")
   private _sectionConfig!: SectionEditor;
@@ -252,7 +260,7 @@ export class ESPHomeDeviceBoardInfo extends LitElement {
     fireEvent(this, "change-board", e.detail);
   };
 
-  static styles = [espHomeStyles, deviceBoardInfoStyles];
+  static styles = [espHomeStyles, noticeBannerStyles, deviceBoardInfoStyles];
 
   protected render() {
     const board = this.board;
@@ -302,6 +310,11 @@ export class ESPHomeDeviceBoardInfo extends LitElement {
               </div>
               <div class="board-separator"></div>
             `
+          : nothing
+      }
+      ${
+        this.loadError
+          ? renderNoticeBanner({ icon: "alert-circle-outline", text: this.loadError })
           : nothing
       }
       <esphome-config-migration-notice

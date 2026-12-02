@@ -347,6 +347,7 @@
     "drawer_configuration": "Configuration",
     "drawer_config_file": "Config File",
     "drawer_comment": "Comment",
+    "drawer_load_error": "Problem",
     "drawer_area": "Area",
     "drawer_labels": "Labels",
     "labels_none": "No labels",

@@ -109,6 +109,10 @@ export class ESPHomeDeviceEditor extends LitElement {
   @property({ type: Boolean })
   justCreated = false;
 
+  /** The device's load error from the device list, or empty. */
+  @property({ attribute: false })
+  loadError = "";
+
   /** Prebuilt device web-UI URL; empty hides the actions-menu item. */
   @property({ attribute: false })
   webUiUrl = "";
@@ -387,6 +391,7 @@ export class ESPHomeDeviceEditor extends LitElement {
                 .focusYamlPath=${this.focusYamlPath}
                 .backendErrors=${this.backendErrors}
                 .justCreated=${this.justCreated}
+                .loadError=${this.loadError}
                 .yamlPaneVisible=${effectiveLayout !== "left"}
                 @show-yaml-editor=${this._onShowYamlEditor}
               ></esphome-device-board-info>

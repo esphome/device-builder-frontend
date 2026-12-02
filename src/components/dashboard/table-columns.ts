@@ -354,9 +354,21 @@ export function createDeviceColumns(
       header: localize("dashboard.table_col_config"),
       cell: (info) => {
         const configuration = info.getValue() as string;
+        const loadError = info.row.original._device.load_error;
         return html`<span class="cell-mono cell-config" title=${configuration}
-          >${renderConfigLabel(configuration)}</span
-        >`;
+            >${renderConfigLabel(configuration)}</span
+          >${
+            loadError
+              ? html`<wa-icon
+                  class="cell-load-error"
+                  library="mdi"
+                  name="alert-circle-outline"
+                  title=${loadError}
+                  role="img"
+                  aria-label=${loadError}
+                ></wa-icon>`
+              : nothing
+          }`;
       },
       // By the file name shown first, the folder only breaking ties.
       sortFn: (rowA, rowB) =>
