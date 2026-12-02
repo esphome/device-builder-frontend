@@ -63,14 +63,13 @@ class Shell {
   }
 
   /** Make the next write wait; returns a function that lets it finish. */
-  holdNextWrite(outcome: "ok" | "fail" = "ok"): () => void {
+  holdNextWrite(): () => void {
     let release!: () => void;
     const settle = this._api.updatePreferences.getMockImplementation()!;
     this._api.updatePreferences.mockImplementationOnce(
       (patch) =>
-        new Promise((resolve, reject) => {
-          release = () =>
-            outcome === "ok" ? resolve(settle(patch)) : reject(new Error("offline"));
+        new Promise((resolve) => {
+          release = () => resolve(settle(patch));
         })
     );
     return () => release();
@@ -206,38 +205,5 @@ describe("dashboard view from preferences", () => {
       const second = await shell.mount();
       expect(second._view).toBe(DashboardView.TABLE);
     });
-
-    it("drops a failed view change before the next mount", async () => {
-      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-      const first = await shell.mount();
-      const release = shell.holdNextWrite("fail");
-      first._enterDeviceView(DashboardView.TABLE);
-      release();
-      await flush();
-      expect(first._view).toBe(DashboardView.TABLE);
-      expect(shell._dashboardPrefs?.dashboard_view).toBe(DashboardView.CARDS);
-      expect(warn).toHaveBeenCalled();
-      first.remove();
-
-      // Return via a bare "/" (not browser-back, which keeps ?view=).
-      window.history.replaceState({}, "", "/");
-      const second = await shell.mount();
-      expect(second._view).toBe(DashboardView.CARDS);
-    });
-  });
-
-  it("keeps a view picked before the first snapshot when its write fails", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const page = await shell.mount();
-    const release = shell.holdNextWrite("fail");
-    page._enterDeviceView(DashboardView.TABLE);
-    release();
-    await flush();
-    // The first snapshot still carries the old view.
-    shell._dashboardPrefs = prefs(DashboardView.CARDS);
-    await page.updateComplete;
-
-    expect(page._view).toBe(DashboardView.TABLE);
-    expect(localStorage.getItem("esphome-dashboard-view")).toBe("table");
   });
 });

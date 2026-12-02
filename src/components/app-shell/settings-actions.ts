@@ -14,7 +14,6 @@ import {
 import type { DashboardPrefs } from "../../context/index.js";
 import { notifyError } from "../../util/notify.js";
 import type { ESPHomeApp } from "../app-shell.js";
-import { pickDashboardPrefs } from "./data-load.js";
 import { patchOffloadPairing } from "./events.js";
 
 interface OptimisticSetting<T> {
@@ -70,28 +69,19 @@ export function onSetTheme(host: ESPHomeApp, e: CustomEvent<string>): void {
 
 // Dashboard view/table prefs: app-shell's copy seeds every dashboard mount, so the
 // write lives here rather than on the (often already detached) dashboard element.
-// A failure reverts the copy and is logged; the mounted page keeps its choice.
+// Cosmetic, like the theme: a failure is logged, not reverted.
 export function onSetDashboardPrefs(
   host: ESPHomeApp,
   e: CustomEvent<Partial<DashboardPrefs>>
 ): void {
-  const patch = e.detail;
-  void optimisticSetting(host, {
-    get: () => host._dashboardPrefs,
-    set: (v) => {
-      host._dashboardPrefs = v;
-    },
-    write: async () => {
-      const saved = pickDashboardPrefs(await host._api.updatePreferences(patch));
-      // Only the last write in flight sees every earlier one in its reply.
-      if (host._prefsWritesInFlight === 1) host._dashboardPrefs = saved;
-    },
-    value: host._dashboardPrefs && { ...host._dashboardPrefs, ...patch },
-    warn: "Failed to save dashboard preferences:",
-    inFlight: (active) => {
-      host._prefsWritesInFlight += active ? 1 : -1;
-    },
-  });
+  host._dashboardPrefs = host._dashboardPrefs && { ...host._dashboardPrefs, ...e.detail };
+  host._prefsWritesInFlight += 1;
+  host._api
+    .updatePreferences(e.detail)
+    .catch((err) => console.warn("Failed to save dashboard preferences:", err))
+    .finally(() => {
+      host._prefsWritesInFlight -= 1;
+    });
 }
 
 // experience_level is the single source of truth; EXPERT unlocks the power-user

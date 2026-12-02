@@ -614,7 +614,7 @@ describe("onSetDashboardPrefs", () => {
     vi.restoreAllMocks();
   });
 
-  it("applies the patch optimistically, then the reply, under the in-flight guard", async () => {
+  it("applies the patch at once and counts the write as in flight", async () => {
     const host = makeHost(async (p) => reply({ ...p, table_page_size: 50 }));
     send(host, { dashboard_view: TABLE });
     expect(host._dashboardPrefs?.dashboard_view).toBe(TABLE);
@@ -622,13 +622,10 @@ describe("onSetDashboardPrefs", () => {
     await flush();
     expect(host._api.updatePreferences).toHaveBeenCalledWith({ dashboard_view: TABLE });
     expect(host._prefsWritesInFlight).toBe(0);
-    // The reply also carries fields changed elsewhere.
-    expect(host._dashboardPrefs).toEqual(
-      slice({ dashboard_view: TABLE, table_page_size: 50 })
-    );
+    expect(host._dashboardPrefs).toEqual(slice({ dashboard_view: TABLE }));
   });
 
-  it("reverts the copy and logs, without a toast, when the write fails", async () => {
+  it("keeps every choice and logs, without a toast, when overlapping writes fail", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     toastError.mockClear();
     const boom = new Error("not connected");
@@ -636,38 +633,22 @@ describe("onSetDashboardPrefs", () => {
       throw boom;
     });
     send(host, { dashboard_view: TABLE });
+    send(host, { table_page_size: 50 });
     await flush();
-    expect(host._dashboardPrefs).toEqual(slice());
+    expect(host._dashboardPrefs).toEqual(
+      slice({ dashboard_view: TABLE, table_page_size: 50 })
+    );
     expect(host._prefsWritesInFlight).toBe(0);
     expect(warn).toHaveBeenCalledWith("Failed to save dashboard preferences:", boom);
     expect(toastError).not.toHaveBeenCalled();
-  });
-
-  it("does not let an earlier reply undo a later write still in flight", async () => {
-    const releases: Array<() => void> = [];
-    const host = makeHost(
-      (p) =>
-        new Promise((resolve) => {
-          releases.push(() => resolve(reply(p)));
-        })
-    );
-    send(host, { table_page_size: 50 });
-    send(host, { dashboard_view: TABLE });
-    releases[0](); // its reply predates the second write
-    await flush();
-    expect(host._dashboardPrefs?.dashboard_view).toBe(TABLE);
-    releases[1]();
-    await flush();
-    expect(host._prefsWritesInFlight).toBe(0);
   });
 
   it("still sends the write before the first snapshot, leaving the copy unset", async () => {
     const host = makeHost(async (p) => reply(p));
     host._dashboardPrefs = null;
     send(host, { dashboard_view: TABLE });
-    expect(host._dashboardPrefs).toBeNull();
     await flush();
     expect(host._api.updatePreferences).toHaveBeenCalledWith({ dashboard_view: TABLE });
-    expect((host._dashboardPrefs as DashboardPrefs | null)?.dashboard_view).toBe(TABLE);
+    expect(host._dashboardPrefs).toBeNull();
   });
 });
