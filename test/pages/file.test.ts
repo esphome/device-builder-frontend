@@ -10,11 +10,15 @@ vi.mock("../../src/util/navigation.js", async (importOriginal) => ({
 }));
 vi.mock("../../src/util/bulk-update.js", () => ({ runBulkUpdate: vi.fn() }));
 
+import type { TemplateResult } from "lit";
 import toast from "sonner-js";
 
 import "../_mock-webawesome.js";
 import { argsLocalize, flushMicrotasks } from "../_dom.js";
-import { findTemplatesByAnchor } from "../_lit-template-walker.js";
+import {
+  extractAttributeBindings,
+  findTemplatesByAnchor,
+} from "../_lit-template-walker.js";
 import { APIError } from "../../src/api/api-error.js";
 import type { ESPHomeAPI } from "../../src/api/index.js";
 import { ESPHomePageFile } from "../../src/pages/file.js";
@@ -41,6 +45,7 @@ interface PageView {
   _announceSaved(path: string): Promise<void>;
   _confirmDelete(): void;
   _onDeleted(e: CustomEvent<{ path: string }>): void;
+  _renderRevealToggle(): TemplateResult;
   render(): unknown;
 }
 
@@ -70,6 +75,25 @@ describe("esphome-page-file rendering", () => {
     const tree = makePage().render();
     expect(findTemplatesByAnchor(tree, "<esphome-yaml-editor")).toHaveLength(1);
     expect(findTemplatesByAnchor(tree, "<wa-spinner")).toHaveLength(0);
+  });
+
+  test("the reveal button unmasks the editor's credentials", () => {
+    const page = makePage();
+    const editorReveal = () =>
+      extractAttributeBindings(
+        findTemplatesByAnchor(page.render(), "<esphome-yaml-editor")[0]
+      )[".revealSensitive"];
+    const button = () => extractAttributeBindings(page._renderRevealToggle());
+    const toggle = vi.spyOn(page, "_renderRevealToggle");
+    page.render();
+    expect(toggle).toHaveBeenCalled();
+    expect(editorReveal()).toBe(false);
+    expect(button()["aria-pressed"]).toBe(false);
+
+    (button()["@click"] as () => void)();
+
+    expect(editorReveal()).toBe(true);
+    expect(button()["aria-pressed"]).toBe(true);
   });
 
   test("offers Delete for a package but not for a top-level file", () => {

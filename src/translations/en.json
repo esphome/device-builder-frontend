@@ -1588,6 +1588,7 @@
     "no_match_yaml_preview": "{count, plural, one {Try YAML search — found # match across your configs} other {Try YAML search — found # matches across your configs}}"
   },
   "yaml_editor": {
+    "masked_paste_unresolved": "Pasted text contains masked placeholders (••••••••), not the original values. Replace them before saving.",
     "include_link_title": "Ctrl+click to open this file",
     "include_link_title_mac": "⌘+click to open this file",
     "sticky_jump_to_line": "Jump to line {line}",

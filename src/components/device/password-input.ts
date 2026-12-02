@@ -17,7 +17,9 @@ import type { LocalizeFunc } from "../../common/localize.js";
 import { localizeContext } from "../../context/index.js";
 import { inputStyles } from "../../styles/inputs.js";
 import { espHomeStyles } from "../../styles/shared.js";
+import { notifyWarning } from "../../util/notify.js";
 import { registerMdiIcons } from "../../util/register-icons.js";
+import { MASK_CHAR } from "../../util/yaml-sensitive-redact.js";
 
 import "@home-assistant/webawesome/dist/components/icon/icon.js";
 
@@ -169,6 +171,7 @@ export class ESPHomePasswordInput extends LitElement {
           aria-invalid=${this.invalid ? "true" : nothing}
           aria-describedby=${this.describedby || nothing}
           @input=${this._onInput}
+          @paste=${this._onPaste}
         />
         ${
           this.revealed
@@ -202,6 +205,14 @@ export class ESPHomePasswordInput extends LitElement {
     const next = (e.target as HTMLInputElement).value;
     this.value = next;
     this.dispatchEvent(buildPasswordValueChangeEvent(next));
+  }
+
+  // A masked copy from the YAML editor carries bullets, not the secret, and
+  // a password field draws them exactly like a real value.
+  private _onPaste(e: ClipboardEvent) {
+    if (e.clipboardData?.getData("text/plain").includes(MASK_CHAR)) {
+      notifyWarning(this._localize("yaml_editor.masked_paste_unresolved"));
+    }
   }
 
   private _onToggle() {

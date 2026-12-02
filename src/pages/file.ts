@@ -9,6 +9,8 @@ import {
   mdiContentSave,
   mdiDelete,
   mdiDevices,
+  mdiEye,
+  mdiEyeOff,
   mdiMenu,
   mdiRenameOutline,
 } from "@mdi/js";
@@ -64,6 +66,8 @@ registerMdiIcons({
   "content-save": mdiContentSave,
   delete: mdiDelete,
   devices: mdiDevices,
+  eye: mdiEye,
+  "eye-off": mdiEyeOff,
   menu: mdiMenu,
   "rename-outline": mdiRenameOutline,
 });
@@ -103,6 +107,8 @@ export class ESPHomePageFile extends LitElement {
   @state() private _highlight: HighlightRange | null = null;
   @state() private _scrollToHighlight = false;
   @state() private _navCollapsed = false;
+  /** Masked copies are redacted, so this is the only way to read a credential. */
+  @state() private _revealSensitive = false;
   /** Navigator accordion: one section open at a time, Components first. */
   @state() private _openSections = new Set<number>([1]);
 
@@ -264,6 +270,21 @@ export class ESPHomePageFile extends LitElement {
     `,
   ];
 
+  private _renderRevealToggle() {
+    const revealed = this._revealSensitive;
+    return html`<button
+      type="button"
+      class="header-button"
+      aria-pressed=${revealed}
+      @click=${() => (this._revealSensitive = !revealed)}
+    >
+      <wa-icon library="mdi" name=${revealed ? "eye-off" : "eye"}></wa-icon>
+      ${this._localize(
+        revealed ? "device.yaml_mask_sensitive" : "device.yaml_reveal_sensitive"
+      )}
+    </button>`;
+  }
+
   protected render() {
     return html`
       <div class="page">
@@ -284,6 +305,7 @@ export class ESPHomePageFile extends LitElement {
                 </button>`
               : null
           }
+          ${this._renderRevealToggle()}
           <button type="button" class="header-button" @click=${this._showUsage}>
             <wa-icon library="mdi" name="devices"></wa-icon>
             ${this._localize("packages.show_usage")}
@@ -368,6 +390,7 @@ export class ESPHomePageFile extends LitElement {
                     completion
                     .filePath=${this.path}
                     .value=${this._yaml}
+                    .revealSensitive=${this._revealSensitive}
                     .highlightRange=${this._highlight}
                     .scrollToHighlight=${this._scrollToHighlight}
                     @yaml-change=${this._onYamlChange}
