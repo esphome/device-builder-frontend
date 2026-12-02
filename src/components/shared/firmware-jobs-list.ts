@@ -43,6 +43,7 @@ const TYPE_ICONS: Record<JobType, string> = {
   [JobType.INSTALL]: "upload",
   [JobType.CLEAN]: "broom",
   [JobType.RESET_BUILD_ENV]: "cog-refresh",
+  [JobType.PRUNE_BUILD_ENV]: "delete-sweep",
   [JobType.RENAME]: "rename-outline",
   [JobType.ANALYZE_MEMORY]: "memory",
 };

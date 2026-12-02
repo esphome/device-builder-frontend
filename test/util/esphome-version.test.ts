@@ -9,6 +9,7 @@ import {
   firmwareOffersOtaEncryption,
   isReleaseVersion,
   toolchainAcceptsOtaEncryption,
+  toolchainHasPrune,
   versionAtLeast,
 } from "../../src/util/esphome-version.js";
 
@@ -69,5 +70,16 @@ describe("toolchainAcceptsOtaEncryption", () => {
     expect(toolchainAcceptsOtaEncryption("2026.8.0")).toBe(false);
     expect(toolchainAcceptsOtaEncryption("2026.8.3b1")).toBe(false);
     expect(toolchainAcceptsOtaEncryption("")).toBe(false);
+  });
+});
+
+describe("toolchainHasPrune", () => {
+  it("accepts the 2026.12 line and later, prereleases included", () => {
+    expect(toolchainHasPrune("2026.12.0")).toBe(true);
+    expect(toolchainHasPrune("2026.12.0b1")).toBe(true);
+    expect(toolchainHasPrune("2026.12.0-dev")).toBe(true);
+    expect(toolchainHasPrune("2027.1.0")).toBe(true);
+    expect(toolchainHasPrune("2026.11.2")).toBe(false);
+    expect(toolchainHasPrune("")).toBe(false);
   });
 });

@@ -308,7 +308,10 @@ describe("troubleshoot-dialog", () => {
       {
         getConfig: vi.fn().mockResolvedValue("packages:\n  base: !include x.yaml\n"),
       },
-      makeConfiguredDevice({ ip: "10.0.0.42", loaded_integrations: ["wifi", "api"] })
+      makeConfiguredDevice({
+        ip: "10.0.0.42",
+        loaded_integrations: ["api", "network", "wifi"],
+      })
     );
     await openAddressScreen(el);
     await enterAndSave(el, "10.0.0.99");

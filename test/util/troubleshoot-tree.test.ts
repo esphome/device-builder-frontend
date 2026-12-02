@@ -108,7 +108,14 @@ describe("buildTroubleshootSections", () => {
   it("keeps network advice for wifi configs and for never-compiled ones", () => {
     expect(
       build({
-        device: makeConfiguredDevice({ loaded_integrations: ["wifi", "api"] }),
+        device: makeConfiguredDevice({ loaded_integrations: ["api", "network", "wifi"] }),
+        result: makeResult(),
+      })
+    ).not.toContain("no_network");
+    // The host platform has a network without wifi/ethernet/openthread.
+    expect(
+      build({
+        device: makeConfiguredDevice({ loaded_integrations: ["api", "host", "network"] }),
         result: makeResult(),
       })
     ).not.toContain("no_network");

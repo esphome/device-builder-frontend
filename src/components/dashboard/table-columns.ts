@@ -5,7 +5,11 @@ import { JobStatus } from "../../api/types/firmware-jobs.js";
 import type { LocalizeFunc } from "../../common/localize.js";
 import { renderConfigLabel } from "../../util/config-label-template.js";
 import { DEVICE_SORT_COLLATOR, deviceSortKey } from "../../util/device-sort.js";
-import { isStatusUntracked } from "../../util/device-status.js";
+import {
+  hasNoNetwork,
+  isStatusHidden,
+  isStatusUntracked,
+} from "../../util/device-status.js";
 import { getCompactEncryptionVisual } from "../../util/encryption-state.js";
 import { fileNameOf } from "../../util/file-paths.js";
 import { fireEvent } from "../../util/fire-event.js";
@@ -108,6 +112,9 @@ export function createDeviceColumns(
           }
         }
         const state = info.getValue() as DeviceState;
+        if (isStatusHidden(state, hasNoNetwork(row._device.loaded_integrations))) {
+          return html`<span class="cell-status"></span>`;
+        }
         // "No status" opens the dialog's untracked explainer; inert
         // only while selecting, like the other dots.
         if (isStatusUntracked(state, row._device.name_add_mac_suffix)) {
