@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The SDK module only needs to register the custom element as a side effect;
 // in happy-dom ``createElement`` yields a generic element we drive directly.
-vi.mock("improv-wifi-serial-sdk/dist/serial-provision-dialog", () => ({}));
+vi.mock("@improv-wifi/serial-sdk/dist/serial-provision-dialog", () => ({}));
 vi.mock("sonner-js", () => ({ default: { error: vi.fn() } }));
 // Post-reset reopen goes through openLiveSerialPort (re-enumeration retry
 // loop); stub it so the suite can hand back the cached or a fresh handle.

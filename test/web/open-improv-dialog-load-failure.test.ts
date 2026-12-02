@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // A factory that throws makes the lazy `await import(...)` reject, simulating a
 // chunk-load / CSP / network failure of the Improv SDK bundle.
-vi.mock("improv-wifi-serial-sdk/dist/serial-provision-dialog", () => {
+vi.mock("@improv-wifi/serial-sdk/dist/serial-provision-dialog", () => {
   throw new Error("chunk load failed");
 });
 vi.mock("sonner-js", () => ({ default: { error: vi.fn() } }));
