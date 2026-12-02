@@ -292,6 +292,7 @@ describe("follow_jobs snapshot replay", () => {
     vi.useFakeTimers();
     const host = makeHost();
     const base = { configuration: "a.yaml" };
+    seedJobs(host, [makeJob({ ...base, job_id: "c", status: JobStatus.RUNNING })]);
     handleJobEvent(
       host,
       "snapshot",
@@ -304,5 +305,23 @@ describe("follow_jobs snapshot replay", () => {
     );
     vi.runAllTimers();
     expect(host._activeJobs.get("a.yaml")!.job_id).toBe("u");
+  });
+
+  it("releases a slot set earlier in the batch when a later frame terminates that job", () => {
+    vi.useFakeTimers();
+    const host = makeHost();
+    const base = { configuration: "a.yaml" };
+    handleJobEvent(
+      host,
+      "snapshot",
+      makeJob({ ...base, job_id: "u", status: JobStatus.QUEUED })
+    );
+    handleJobEvent(
+      host,
+      "snapshot",
+      makeJob({ ...base, job_id: "u", status: JobStatus.COMPLETED })
+    );
+    vi.runAllTimers();
+    expect(host._activeJobs.has("a.yaml")).toBe(false);
   });
 });
