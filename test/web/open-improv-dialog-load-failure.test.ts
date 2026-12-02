@@ -34,7 +34,7 @@ describe("openImprovDialog — SDK load failure", () => {
 
     const result = await openImprovDialog(port as unknown as SerialPort, (k) => k);
 
-    expect(result).toEqual({ improv: false, provisioned: false, shown: false });
+    expect(result).toEqual({ improv: false, provisioned: false, failed: false });
     expect(close).toHaveBeenCalledOnce();
     expect(toast.error).toHaveBeenCalledOnce();
     expect(document.querySelector("improv-wifi-serial-provision-dialog")).toBeNull();

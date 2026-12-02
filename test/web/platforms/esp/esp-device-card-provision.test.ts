@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const openImprovDialog = vi.fn((..._a: unknown[]) =>
-  Promise.resolve({ improv: true, provisioned: true, shown: true })
+  Promise.resolve({ improv: true, provisioned: true, failed: false })
 );
 const reportSilentAfterInstall = vi.fn();
 vi.mock("../../../../src/web/improv/open-improv-dialog.js", () => ({
@@ -78,7 +78,7 @@ describe("esphome-web-esp-device-card Improv hand-off", () => {
   });
 
   it("hands the post-install Improv result to the silent-device check", async () => {
-    const result = { improv: false, provisioned: false, shown: true };
+    const result = { improv: false, provisioned: false, failed: true };
     openImprovDialog.mockResolvedValueOnce(result);
     const el = await mount();
 

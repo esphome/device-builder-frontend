@@ -88,7 +88,7 @@ describe("openImprovDialog", () => {
     await expect(promise).resolves.toEqual({
       improv: true,
       provisioned: true,
-      shown: true,
+      failed: false,
     });
   });
 
@@ -181,7 +181,7 @@ describe("openImprovDialog", () => {
     await expect(promise).resolves.toEqual({
       improv: true,
       provisioned: false,
-      shown: true,
+      failed: false,
     });
     expect(port.close).toHaveBeenCalledOnce();
   });
@@ -220,7 +220,7 @@ describe("openImprovDialog", () => {
       await expect(promise).resolves.toEqual({
         improv: false,
         provisioned: false,
-        shown: true,
+        failed: false,
       });
       expect(close).toHaveBeenCalledOnce();
       expect(warn).toHaveBeenCalledWith("[Improv] Port close still pending; moving on");
@@ -246,6 +246,23 @@ describe("openImprovDialog", () => {
     expect(close).toHaveBeenCalledTimes(2);
   });
 
+  it("reports a close from the SDK's error state as failed", async () => {
+    const port = makePort();
+    const promise = openImprovDialog(port as unknown as SerialPort, localize);
+    await flush();
+
+    dialogEl()!.dispatchEvent(
+      new CustomEvent("closed", {
+        detail: { improv: false, provisioned: false, error: true },
+      })
+    );
+    await expect(promise).resolves.toEqual({
+      improv: false,
+      provisioned: false,
+      failed: true,
+    });
+  });
+
   it("coerces a missing detail to a false/false result", async () => {
     const port = makePort();
     const promise = openImprovDialog(port as unknown as SerialPort, localize);
@@ -255,7 +272,7 @@ describe("openImprovDialog", () => {
     await expect(promise).resolves.toEqual({
       improv: false,
       provisioned: false,
-      shown: true,
+      failed: false,
     });
   });
 
@@ -293,7 +310,7 @@ describe("openImprovDialog", () => {
     await expect(promise).resolves.toEqual({
       improv: true,
       provisioned: true,
-      shown: true,
+      failed: false,
     });
     // The handle we opened is the one we release.
     expect(fresh.close).toHaveBeenCalledOnce();
@@ -311,7 +328,7 @@ describe("openImprovDialog", () => {
     await flush();
     // After port-replaced adoption the card's next click passes the fresh handle.
     const second = await openImprovDialog(fresh as unknown as SerialPort, localize);
-    expect(second).toEqual({ improv: false, provisioned: false, shown: false });
+    expect(second).toEqual({ improv: false, provisioned: false, failed: false });
     expect(dialogEls().length).toBe(1);
 
     dialogEl()!.dispatchEvent(new CustomEvent("closed", { detail: {} }));
@@ -377,7 +394,7 @@ describe("openImprovDialog", () => {
     openLiveSerialPort.mockResolvedValue(theirs as unknown as SerialPort);
     const result = await openImprovDialog(stale as unknown as SerialPort, localize);
 
-    expect(result).toEqual({ improv: false, provisioned: false, shown: false });
+    expect(result).toEqual({ improv: false, provisioned: false, failed: false });
     expect(toast.error).toHaveBeenCalledWith("web.improv.port_busy");
     expect(dialogEl()).toBeNull();
     expect(theirs.close).not.toHaveBeenCalled();
@@ -421,7 +438,7 @@ describe("openImprovDialog", () => {
     await flush();
 
     // The guard bailed the second call without mounting a second dialog.
-    expect(second).toEqual({ improv: false, provisioned: false, shown: false });
+    expect(second).toEqual({ improv: false, provisioned: false, failed: false });
     expect(dialogEls().length).toBe(1);
 
     dialogEl()!.dispatchEvent(new CustomEvent("closed", { detail: {} }));
@@ -442,7 +459,7 @@ describe("openImprovDialog", () => {
     port.readable = { locked: true };
     const result = await openImprovDialog(port as unknown as SerialPort, localize);
 
-    expect(result).toEqual({ improv: false, provisioned: false, shown: false });
+    expect(result).toEqual({ improv: false, provisioned: false, failed: false });
     expect(toast.error).toHaveBeenCalledOnce();
     expect(dialogEl()).toBeNull();
   });
@@ -452,7 +469,7 @@ describe("openImprovDialog", () => {
     openLiveSerialPort.mockResolvedValue(null);
     const result = await openImprovDialog(port as unknown as SerialPort, localize);
 
-    expect(result).toEqual({ improv: false, provisioned: false, shown: false });
+    expect(result).toEqual({ improv: false, provisioned: false, failed: false });
     expect(toast.error).toHaveBeenCalledOnce();
     expect(dialogEl()).toBeNull();
   });
@@ -480,9 +497,9 @@ describe("openImprovDialog", () => {
 describe("reportSilentAfterInstall", () => {
   afterEach(() => vi.clearAllMocks());
 
-  it("warns when the dialog opened but the device never answered", () => {
+  it("warns when the dialog closed on its detection error", () => {
     reportSilentAfterInstall(
-      { improv: false, provisioned: false, shown: true },
+      { improv: false, provisioned: false, failed: true },
       localize
     );
     expect(toast.warning).toHaveBeenCalledWith(
@@ -493,7 +510,7 @@ describe("reportSilentAfterInstall", () => {
 
   it("uses the caller's message when given one", () => {
     reportSilentAfterInstall(
-      { improv: false, provisioned: false, shown: true },
+      { improv: false, provisioned: false, failed: true },
       localize,
       "web.improv.no_response_after_install_pico"
     );
@@ -504,10 +521,10 @@ describe("reportSilentAfterInstall", () => {
   });
 
   it.each([
-    ["the device answered", { improv: true, provisioned: false, shown: true }],
+    ["the device answered", { improv: true, provisioned: false, failed: false }],
     [
-      "setup failed before the dialog",
-      { improv: false, provisioned: false, shown: false },
+      "the user cancelled or setup failed before the dialog",
+      { improv: false, provisioned: false, failed: false },
     ],
   ])("stays quiet when %s", (_, result) => {
     reportSilentAfterInstall(result, localize);

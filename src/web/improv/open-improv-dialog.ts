@@ -26,11 +26,11 @@ export interface ImprovResult {
   improv: boolean;
   /** Wi-Fi credentials were successfully provisioned on the device. */
   provisioned: boolean;
-  /** The SDK dialog opened; false when setup failed before it (already reported). */
-  shown: boolean;
+  /** The SDK dialog closed from its error state; false on a cancel or an earlier failure. */
+  failed: boolean;
 }
 
-const NO_IMPROV: ImprovResult = { improv: false, provisioned: false, shown: false };
+const NO_IMPROV: ImprovResult = { improv: false, provisioned: false, failed: false };
 
 export interface ImprovOptions {
   /**
@@ -62,7 +62,7 @@ export function reportSilentAfterInstall(
   localize: LocalizeFunc,
   messageKey = "web.improv.no_response_after_install"
 ): void {
-  if (!result.shown || result.improv) return;
+  if (!result.failed || result.improv) return;
   notifyWarning(localize(messageKey), {
     duration: LONG_TOAST_DURATION_MS,
   });
@@ -236,11 +236,18 @@ async function runImprov(
     dialog.addEventListener(
       "closed",
       (ev: Event) => {
-        const detail = (ev as CustomEvent<Partial<ImprovResult>>).detail ?? {};
+        const detail =
+          (
+            ev as CustomEvent<{
+              improv?: boolean;
+              provisioned?: boolean;
+              error?: boolean;
+            }>
+          ).detail ?? {};
         const result: ImprovResult = {
           improv: Boolean(detail.improv),
           provisioned: Boolean(detail.provisioned),
-          shown: true,
+          failed: Boolean(detail.error),
         };
         dialogClosed();
         // Release the port only if we opened it, and resolve once it is closed
