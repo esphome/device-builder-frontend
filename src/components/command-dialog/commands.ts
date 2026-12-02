@@ -216,6 +216,9 @@ export async function startFirmwareJob(host: ESPHomeCommandDialog): Promise<void
       case "analyze_memory":
         job = await host._api.firmwareAnalyzeMemory(host.configuration);
         break;
+      case "prune":
+        job = await host._api.firmwarePruneBuildEnv();
+        break;
       default:
         return;
     }
