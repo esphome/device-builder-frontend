@@ -39,9 +39,9 @@ describe("/file/* route", () => {
   });
 });
 
-describe("/device/* route", () => {
+describe("/device/:id+ route", () => {
   it("passes a top-level configuration to the device page", () => {
-    const tpl = renderAt(routeFor("/device/*"), "/device/kitchen%20light.yaml");
+    const tpl = renderAt(routeFor("/device/:id+"), "/device/kitchen%20light.yaml");
 
     expect(tpl.strings.join("")).toContain("<esphome-page-device");
     expect(tpl.values).toContain("kitchen light.yaml");
@@ -50,7 +50,7 @@ describe("/device/* route", () => {
   it.each(["devices/lights/desk-led-strip.yaml", "devices/lights/desk led#1.yaml"])(
     "round-trips nested configuration %s built by deviceEditorUrl",
     (configuration) => {
-      const tpl = renderAt(routeFor("/device/*"), deviceEditorUrl(configuration));
+      const tpl = renderAt(routeFor("/device/:id+"), deviceEditorUrl(configuration));
 
       expect(tpl.values).toContain(configuration);
     }
@@ -58,7 +58,7 @@ describe("/device/* route", () => {
 
   it("still accepts an old fully encoded link with %2F", () => {
     const tpl = renderAt(
-      routeFor("/device/*"),
+      routeFor("/device/:id+"),
       `/device/${encodeURIComponent("devices/lights/desk.yaml")}`
     );
 
@@ -66,14 +66,14 @@ describe("/device/* route", () => {
   });
 
   it("keeps a malformed escape raw instead of throwing", () => {
-    const tpl = renderAt(routeFor("/device/*"), "/device/bad%E0.yaml");
+    const tpl = renderAt(routeFor("/device/:id+"), "/device/bad%E0.yaml");
 
     expect(tpl.values).toContain("bad%E0.yaml");
   });
 
-  it("passes an empty id for a bare /device/ path", () => {
-    const tpl = renderAt(routeFor("/device/*"), "/device/");
+  it.each(["/device/", "/device"])("does not match the bare %s path", (pathname) => {
+    const route = routeFor("/device/:id+");
 
-    expect(tpl.values).toContain("");
+    expect(new URLPattern({ pathname: route.path }).test({ pathname })).toBe(false);
   });
 });

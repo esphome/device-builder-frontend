@@ -170,15 +170,16 @@ export function createRouter(
         html`<esphome-page-file .path=${decodeIdParam(params[0])}></esphome-page-file>`,
     },
     {
-      // Wildcard too: a nested device (``devices/lights/x.yaml``) keeps its slashes.
-      path: withBase("/device/*"),
+      // ``:id+`` spans slashes (a nested ``devices/lights/x.yaml`` keeps them)
+      // yet needs a non-empty id, so a bare ``/device/`` stays unmatched.
+      path: withBase("/device/:id+"),
       enter: () =>
         lazyEnter(
           () => import(/* webpackPrefetch: true */ "../../pages/device.js"),
           hooks
         ),
-      render: (params) =>
-        html`<esphome-page-device .id=${decodeIdParam(params[0])}></esphome-page-device>`,
+      render: ({ id }) =>
+        html`<esphome-page-device .id=${decodeIdParam(id)}></esphome-page-device>`,
     },
   ]);
 }
