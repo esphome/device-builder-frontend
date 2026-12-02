@@ -23,7 +23,7 @@ function accentButton(el: ESPHomeDeviceCard): HTMLButtonElement {
 
 describe("device-card busy update/install actions", () => {
   it("busy update button is enabled and emits show-progress", async () => {
-    const el = await mount({ busy: true, showUpdate: true });
+    const el = await mount({ busy: true, showOtaUpdate: true });
     const btn = accentButton(el);
     expect(btn.disabled).toBe(false);
     expect(clickCollect(el, btn, ["show-progress", "update-device"])).toEqual([
@@ -32,7 +32,7 @@ describe("device-card busy update/install actions", () => {
   });
 
   it("idle update button emits update-device", async () => {
-    const el = await mount({ busy: false, showUpdate: true });
+    const el = await mount({ busy: false, showOtaUpdate: true });
     expect(
       clickCollect(el, accentButton(el), ["show-progress", "update-device"])
     ).toEqual(["update-device"]);
@@ -56,7 +56,7 @@ describe("device-card busy update/install actions", () => {
 
   it("busy card keeps Edit clickable", async () => {
     // Edit only navigates; the editor is designed for mid-job use (#1196).
-    const el = await mount({ busy: true, showUpdate: true });
+    const el = await mount({ busy: true, showOtaUpdate: true });
     const edit = el.shadowRoot!.querySelector<HTMLButtonElement>(".action-btn--primary")!;
     expect(edit.disabled).toBe(false);
     expect(clickCollect(el, edit, ["edit-device"])).toEqual(["edit-device"]);

@@ -37,7 +37,7 @@ describe("device-card action tooltips", () => {
   });
 
   it("names the update action on the accent button", async () => {
-    const el = await mount({ showUpdate: true });
+    const el = await mount({ showOtaUpdate: true });
     expect(tooltipFor(el, "btn-accent")!.textContent).toContain("dashboard.update");
   });
 

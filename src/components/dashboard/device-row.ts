@@ -28,9 +28,10 @@ export interface DeviceRow {
   // Raw has_pending_changes (device truth) — drives the encryption lock only.
   hasPendingChanges: boolean;
   // mDNS-gated display flags (see util/device-sync.ts): modified dot + install
-  // button, update column + update button.
+  // button, update column, and the one-click Update button.
   showModified: boolean;
   showUpdate: boolean;
+  showOtaUpdate: boolean;
   hasQueuedUpdate: boolean;
   api_enabled: boolean;
   api_encrypted: boolean;

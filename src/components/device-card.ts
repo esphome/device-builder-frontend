@@ -111,6 +111,8 @@ export class ESPHomeDeviceCard extends LitElement {
   // modified / update affordances (dot + install / update button).
   @property({ type: Boolean, attribute: "show-modified" }) showModified = false;
   @property({ type: Boolean, attribute: "show-update" }) showUpdate = false;
+  // The main button is the one-click OTA Update (see showOtaUpdate).
+  @property({ type: Boolean, attribute: "show-ota-update" }) showOtaUpdate = false;
   // Raw device truth — drives the migration dot only, never mDNS-gated.
   @property({ type: Boolean, attribute: "migration-available" }) migrationAvailable =
     false;
@@ -344,7 +346,7 @@ export class ESPHomeDeviceCard extends LitElement {
   // Long-language locales (French / Dutch) overflow a 300px-min card if
   // every action is labelled; upload icon reads clearly without one.
   private _renderAccentAction() {
-    if (this.showUpdate) {
+    if (this.showOtaUpdate) {
       return html`<button
           id="btn-accent"
           class="action-btn action-btn--accent action-btn--tile"
