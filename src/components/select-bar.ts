@@ -47,6 +47,11 @@ export class ESPHomeSelectBar extends LitElement {
   @property({ type: Boolean, attribute: "all-visible-selected" })
   allVisibleSelected = false;
 
+  /** True when the selection holds a device the backend cannot archive yet
+   *  (one nested under ``devices/``). */
+  @property({ type: Boolean, attribute: "archive-disabled" })
+  archiveDisabled = false;
+
   @state()
   private _menuOpen = false;
 
@@ -166,7 +171,10 @@ export class ESPHomeSelectBar extends LitElement {
           opacity 0.12s;
       }
 
-      .btn:disabled {
+      /* aria-disabled stays focusable so the reason is reachable; the
+         click handler is gated separately on archiveDisabled. */
+      .btn:disabled,
+      .btn[aria-disabled="true"] {
         opacity: 0.5;
         cursor: not-allowed;
       }
@@ -187,8 +195,20 @@ export class ESPHomeSelectBar extends LitElement {
         border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
       }
 
-      .btn--secondary:hover:not(:disabled) {
+      .btn--secondary:hover:not(:disabled):not([aria-disabled="true"]) {
         background: var(--wa-color-surface-lowered);
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
       }
 
       .btn wa-icon {
@@ -398,12 +418,26 @@ export class ESPHomeSelectBar extends LitElement {
           <button
             class="btn btn--secondary"
             aria-label=${archiveAriaLabel}
+            title=${
+              this.archiveDisabled
+                ? this._localize("dashboard.archive_selected_nested")
+                : nothing
+            }
             ?disabled=${count === 0}
-            @click=${() => fireEvent(this, "archive-selected")}
+            aria-disabled=${this.archiveDisabled ? "true" : nothing}
+            aria-describedby=${this.archiveDisabled ? "archive-disabled-reason" : nothing}
+            @click=${this._onArchiveSelected}
           >
             <wa-icon library="mdi" name="archive-outline"></wa-icon>
             <span class="btn-label">${archiveLabel}</span>
           </button>
+          ${
+            this.archiveDisabled
+              ? html`<span id="archive-disabled-reason" class="visually-hidden"
+                  >${this._localize("dashboard.archive_selected_nested")}</span
+                >`
+              : nothing
+          }
           <button
             class="btn btn--danger"
             aria-label=${deleteAriaLabel}
@@ -476,6 +510,11 @@ export class ESPHomeSelectBar extends LitElement {
   private _closeMenu() {
     this._menuOpen = false;
   }
+
+  private _onArchiveSelected = () => {
+    if (this.archiveDisabled) return;
+    fireEvent(this, "archive-selected");
+  };
 
   private _onCompile() {
     this._menuOpen = false;

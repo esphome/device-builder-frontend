@@ -125,7 +125,8 @@ export const deviceCardStyles = [
     /* Full-width from column 1 so select mode's checkbox doesn't indent
        them; only the name row shares its line with the checkbox. */
     .device-config,
-    .device-comment {
+    .device-comment,
+    .device-load-error {
       grid-column: 1 / -1;
     }
 
@@ -230,6 +231,9 @@ export const deviceCardStyles = [
       font-size: var(--wa-font-size-xs);
       color: var(--wa-color-text-quiet);
     }
+    .config-folder {
+      opacity: 0.7;
+    }
 
     /* Free-form user text under the filename, set as a standard metadata
        row: a leading glyph on an upright quiet line. The icon is what tells
@@ -253,6 +257,23 @@ export const deviceCardStyles = [
       font-size: 14px;
     }
     .device-comment .truncate {
+      min-width: 0;
+    }
+    .device-load-error {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+      margin: 2px 0 0;
+      font-size: var(--wa-font-size-xs);
+      color: var(--wa-color-danger-on-quiet);
+    }
+    .device-load-error wa-icon {
+      flex: none;
+      width: 1em;
+      font-size: 14px;
+    }
+    .device-load-error .truncate {
       min-width: 0;
     }
 

@@ -31,6 +31,7 @@ import {
 import { espHomeStyles } from "../../styles/shared.js";
 import { generateApiEncryptionKey } from "../../util/api-encryption-key.js";
 import { resolveDeviceName } from "../../util/device-name.js";
+import { isNestedDevice } from "../../util/file-paths.js";
 import { notifyError, notifySuccess } from "../../util/notify.js";
 import { otaEncryptionNudge } from "../../util/ota-encryption-nudge.js";
 import { generatePassphrase } from "../../util/passphrase.js";
@@ -286,7 +287,11 @@ export class ESPHomeSecurityNotice extends LitElement {
 
   protected render() {
     const setting = this._setting;
-    if (!setting || !this._markerAbsent) return nothing;
+    // The fix stores its secret in the top-level secrets.yaml, which a device
+    // below ``devices/`` doesn't read (it uses the one in its own folder).
+    if (!setting || !this._markerAbsent || isNestedDevice(this.configuration)) {
+      return nothing;
+    }
     return html`
       <div class="notice" role="note">
         <wa-icon library="mdi" name="lock-alert"></wa-icon>

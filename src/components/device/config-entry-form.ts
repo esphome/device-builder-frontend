@@ -34,6 +34,7 @@ import {
   apiContext,
   devicesContext,
   localizeContext,
+  secretControlsContext,
   valuesReadContext,
 } from "../../context/index.js";
 import { floatRequiredFirst } from "../../util/config-entry-ordering.js";
@@ -166,6 +167,11 @@ export class ESPHomeConfigEntryForm extends LitElement {
   @consume({ context: devicesContext, subscribe: true })
   @state()
   private _devices: ConfiguredDevice[] = [];
+
+  /** False on a nested device's page; see secretControlsContext. */
+  @consume({ context: secretControlsContext, subscribe: true })
+  @state()
+  private _secretControls = true;
 
   // Repaints the form (scoping the pin Mode checkboxes) once the shared
   // pin-registry-modes map arrives, and kicks the fetch when the api lands.
@@ -1031,6 +1037,7 @@ export class ESPHomeConfigEntryForm extends LitElement {
       fromLine: this.fromLine,
       sectionKey: this.sectionKey,
       deviceName: resolveDeviceName(this._devices, this.configuration),
+      secretControls: this._secretControls,
       board: this.board,
       pinRegistryModes: this._pinRegistryModes.value,
       requiredOnly: this.requiredOnly,

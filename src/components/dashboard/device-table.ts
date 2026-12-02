@@ -1,5 +1,6 @@
 import { consume } from "@lit/context";
 import {
+  mdiAlertCircleOutline,
   mdiCancel,
   mdiCheckboxBlankOutline,
   mdiCheckboxMarked,
@@ -72,6 +73,7 @@ import "./table-pagination.js";
 import "./table-row-menu.js";
 
 registerMdiIcons({
+  "alert-circle-outline": mdiAlertCircleOutline,
   cancel: mdiCancel,
   "check-circle": mdiCheckCircle,
   "checkbox-blank-outline": mdiCheckboxBlankOutline,

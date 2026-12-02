@@ -44,6 +44,7 @@ import {
   localizeContext,
   resolvedComponentsContext,
   resolvedPlatformsContext,
+  secretControlsContext,
 } from "../context/index.js";
 import { loadMessageStyles } from "../styles/load-message.js";
 import { espHomeStyles } from "../styles/shared.js";
@@ -64,6 +65,7 @@ import {
 import { ConfigLoadController } from "../util/config-load-controller.js";
 import { showPendingChanges, showUpdateAvailable } from "../util/device-sync.js";
 import { deviceLayoutToPref, prefToDeviceLayout } from "../util/editor-layout.js";
+import { deviceEditorUrl, isNestedDevice } from "../util/file-paths.js";
 import { followActiveJob } from "../util/firmware-job-display.js";
 import { consumeJustCreated } from "../util/just-created.js";
 import { goBackOrHome, navigate, PopLeaveGuardController } from "../util/navigation.js";
@@ -208,8 +210,18 @@ export class ESPHomePageDevice extends LitElement {
   @state()
   _providedResolvedPlatforms: readonly string[] = [];
 
+  /** Whether forms on this page offer the field secret controls; see
+   *  secretControlsContext. A context, so the section form, the
+   *  add-component dialog and the automation forms all pick it up. */
+  @provide({ context: secretControlsContext })
+  @state()
+  _providedSecretControls = true;
+
   protected willUpdate(changedProperties: PropertyValues): void {
     super.willUpdate(changedProperties);
+    if (changedProperties.has("id")) {
+      this._providedSecretControls = !isNestedDevice(this.id);
+    }
     if (!changedProperties.has("_devices") && !changedProperties.has("id")) return;
     const device = this._device;
     const next = !device
@@ -535,7 +547,7 @@ export class ESPHomePageDevice extends LitElement {
       this._kickSectionFlush();
       return this._isDirty || (this._activeSection?.lastFlushFailed ?? false);
     },
-    url: () => `/device/${this.id}`,
+    url: () => deviceEditorUrl(this.id),
   });
 
   private get _isYamlDirty(): boolean {
@@ -1291,7 +1303,7 @@ export class ESPHomePageDevice extends LitElement {
   private _onRequestOpenEditor = (e: CustomEvent<{ configuration: string }>) => {
     e.stopPropagation();
     if (e.detail.configuration === this._device?.configuration) return;
-    void navigate(`/device/${encodeURIComponent(e.detail.configuration)}`);
+    void navigate(deviceEditorUrl(e.detail.configuration));
   };
 
   private _onRequestDownloadFirmware = (e: CustomEvent<ConfiguredDevice>) =>
@@ -1587,6 +1599,7 @@ export class ESPHomePageDevice extends LitElement {
           this._selectedFromLine
         )}
         .justCreated=${this._justCreated}
+        .loadError=${this._device?.load_error ?? ""}
         @just-created-dismiss=${this._dismissJustCreated}
         @request-install=${this._saveThenInstall}
         @request-migrate-config=${this._onMigrateConfig}

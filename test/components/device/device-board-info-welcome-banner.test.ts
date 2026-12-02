@@ -65,3 +65,18 @@ describe("device-board-info welcome banner", () => {
     expect(seen).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("device-board-info load error", () => {
+  it("shows the device's load error as a notice", async () => {
+    const el = await mountJustCreated();
+    el.loadError = "kitchen.yaml shares its file name with devices/kitchen.yaml";
+    await el.updateComplete;
+    const notice = el.shadowRoot!.querySelector(".notice")!;
+    expect(notice.textContent).toContain("shares its file name");
+  });
+
+  it("shows no notice without a load error", async () => {
+    const el = await mountJustCreated();
+    expect(el.shadowRoot!.querySelector(".notice")).toBeNull();
+  });
+});

@@ -3,6 +3,7 @@ import type { ConfiguredDevice, Label } from "../../api/types/devices.js";
 import { DeviceState } from "../../api/types/devices.js";
 import { JobStatus } from "../../api/types/firmware-jobs.js";
 import type { LocalizeFunc } from "../../common/localize.js";
+import { renderConfigLabel } from "../../util/config-label-template.js";
 import { DEVICE_SORT_COLLATOR, deviceSortKey } from "../../util/device-sort.js";
 import {
   hasNoNetwork,
@@ -10,6 +11,7 @@ import {
   isStatusUntracked,
 } from "../../util/device-status.js";
 import { getCompactEncryptionVisual } from "../../util/encryption-state.js";
+import { fileNameOf } from "../../util/file-paths.js";
 import { fireEvent } from "../../util/fire-event.js";
 import { formatFileSize } from "../../util/format-file-size.js";
 import { renderLabelChips } from "../../util/label-chip-template.js";
@@ -350,7 +352,30 @@ export function createDeviceColumns(
     {
       accessorKey: "config",
       header: localize("dashboard.table_col_config"),
-      cell: (info) => html`<span class="cell-mono cell-config">${info.getValue()}</span>`,
+      cell: (info) => {
+        const configuration = info.getValue() as string;
+        const loadError = info.row.original._device.load_error;
+        return html`<span class="cell-mono cell-config" title=${configuration}
+            >${renderConfigLabel(configuration)}</span
+          >${
+            loadError
+              ? html`<wa-icon
+                  class="cell-load-error"
+                  library="mdi"
+                  name="alert-circle-outline"
+                  title=${loadError}
+                  role="img"
+                  aria-label=${loadError}
+                ></wa-icon>`
+              : nothing
+          }`;
+      },
+      // By the file name shown first, the folder only breaking ties.
+      sortFn: (rowA, rowB) =>
+        DEVICE_SORT_COLLATOR.compare(
+          fileNameOf(rowA.original.config),
+          fileNameOf(rowB.original.config)
+        ) || DEVICE_SORT_COLLATOR.compare(rowA.original.config, rowB.original.config),
       size: 180,
       enableHiding: true,
     },

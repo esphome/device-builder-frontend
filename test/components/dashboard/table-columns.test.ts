@@ -26,10 +26,13 @@ function columnByKey(key: string) {
   return col.cell;
 }
 
-function renderCell(key: string, value: unknown): TemplateResult {
+function renderCell(key: string, value: unknown, device: object = {}): TemplateResult {
   const cell = columnByKey(key);
-  // The data columns only read info.getValue(); a minimal stub suffices.
-  const info = { getValue: () => value } as unknown as DeviceCellContext;
+  // The data columns read info.getValue() and the row's device; a minimal stub suffices.
+  const info = {
+    getValue: () => value,
+    row: { original: { _device: device } },
+  } as unknown as DeviceCellContext;
   return cell(info) as TemplateResult;
 }
 
@@ -364,5 +367,57 @@ describe("name-cell encryption deep-link", () => {
     );
     expect(container.querySelector("button.cell-encryption")).toBeNull();
     expect(container.querySelector("wa-icon.cell-encryption")).not.toBeNull();
+  });
+});
+
+describe("device table config column", () => {
+  it("shows a nested configuration's file name with the full path as its title", () => {
+    const cell = renderInto(renderCell("config", "devices/lights/desk.yaml"));
+    const span = cell.querySelector<HTMLElement>(".cell-config")!;
+    expect(span.textContent).toMatch(/^desk\.yaml\s+devices\/lights$/);
+    expect(span.querySelector(".config-folder")?.textContent).toBe("devices/lights");
+    expect(span.title).toBe("devices/lights/desk.yaml");
+  });
+
+  it("shows a top-level configuration's file name alone", () => {
+    const cell = renderInto(renderCell("config", "kitchen.yaml"));
+    const span = cell.querySelector<HTMLElement>(".cell-config")!;
+    expect(span.textContent).toBe("kitchen.yaml");
+    expect(span.querySelector(".config-folder")).toBeNull();
+  });
+
+  it("flags a device with a load error, the error as its label", () => {
+    const error = "kitchen.yaml shares its file name with devices/kitchen.yaml";
+    const cell = renderInto(renderCell("config", "kitchen.yaml", { load_error: error }));
+    const icon = cell.querySelector<HTMLElement>(".cell-load-error")!;
+    expect(icon.getAttribute("aria-label")).toBe(error);
+    expect(icon.title).toBe(error);
+  });
+
+  it("shows no load error icon when the device has none", () => {
+    const cell = renderInto(renderCell("config", "kitchen.yaml", { load_error: "" }));
+    expect(cell.querySelector(".cell-load-error")).toBeNull();
+  });
+
+  it("sorts by the file name, the folder only breaking ties", () => {
+    const col = columns.find((c) => "accessorKey" in c && c.accessorKey === "config")!;
+    const sortFn = (col as unknown as { sortFn: (a: unknown, b: unknown) => number })
+      .sortFn;
+    const row = (config: string) => ({ original: { config } });
+    const sorted = [
+      "devices/lights/zeta.yaml",
+      "devices/b/desk.yaml",
+      "alpha.yaml",
+      "devices/a/desk.yaml",
+    ]
+      .map(row)
+      .sort(sortFn)
+      .map((r) => r.original.config);
+    expect(sorted).toEqual([
+      "alpha.yaml",
+      "devices/a/desk.yaml",
+      "devices/b/desk.yaml",
+      "devices/lights/zeta.yaml",
+    ]);
   });
 });

@@ -38,6 +38,7 @@ export {
   remoteComputeOnlyContext,
   resolvedComponentsContext,
   resolvedPlatformsContext,
+  secretControlsContext,
   serverVersionContext,
   valuesReadContext,
   versionContext,
