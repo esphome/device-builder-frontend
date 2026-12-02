@@ -16,7 +16,6 @@ import { ComponentNameResolverController } from "../../util/component-name-resol
 import { entryAtPath } from "../../util/config-entry-tree.js";
 import {
   clearPathErrors,
-  validateEntries,
   validateValueAt,
   type ValidationError,
 } from "../../util/config-validation.js";
@@ -40,8 +39,10 @@ import {
 import { NO_BUS_VERDICT, resolveBusVerdict } from "./add-component-form-bus.js";
 import { coerceFields } from "./add-component-form-coerce.js";
 import {
+  addFormAnyErrorRenderable,
   addFormHasUnsatisfiedConstraint,
-  addFormRenderablePaths,
+  addFormValidate,
+  hasRequiredErrors,
 } from "./add-component-form-filter.js";
 import { overlayOptions, overlayRequired } from "./add-component-form-overlays.js";
 import { buildInitialValues, findReferencePath } from "./add-component-form-seed.js";
@@ -404,14 +405,14 @@ export class ESPHomeAddComponentForm extends LitElement {
     // to know whether everything required is filled in to enable the
     // submit button. Run validation against the current values; if
     // any required errors come back, the form is incomplete.
-    const validation = validateEntries(
+    const validation = addFormValidate(
       this._entries,
       this._values,
       presentComponents,
-      this.board?.esphome.platform ?? null
+      this.board
     );
     const isComplete =
-      !this._hasRequiredErrors(validation) &&
+      !hasRequiredErrors(validation) &&
       !this._hasUnsatisfiedConstraint(presentComponents);
 
     return html`
@@ -430,6 +431,7 @@ export class ESPHomeAddComponentForm extends LitElement {
           ?disabled=${disabled}
           ?required-only=${true}
           @value-change=${this._onValueChange}
+          @edit-action-field=${this._onEditActionField}
         ></esphome-config-entry-form>
         <button
           type="button"
@@ -529,14 +531,6 @@ export class ESPHomeAddComponentForm extends LitElement {
     fireEvent(this, "navigate-to-dep", { domain });
   }
 
-  /** True if any error in the map has the `validation.required` code. */
-  private _hasRequiredErrors(errors: Map<string, ValidationError>): boolean {
-    for (const e of errors.values()) {
-      if (e.code === "validation.required") return true;
-    }
-    return false;
-  }
-
   /**
    * User-facing label for an error key. Walks the schema following
    * each dotted segment of the key (``auth.password`` → walk into
@@ -563,34 +557,6 @@ export class ESPHomeAddComponentForm extends LitElement {
       this.board,
       presentComponents
     );
-  }
-
-  /**
-   * True when at least one error in the map lands on an entry the
-   * shared ``esphome-config-entry-form`` actually renders. Built on
-   * ``addFormRenderablePaths`` so the visibility check stays in
-   * lockstep with the add-form's render filter — without that lockstep
-   * an error on a hidden field would bail the submit silently.
-   */
-  private _anyErrorIsVisible(
-    errors: Map<string, ValidationError>,
-    presentComponents: ReadonlySet<string>
-  ): boolean {
-    // The caller (``_onSubmit``) only enters this branch when
-    // ``errors.size > 0``, but we keep the guard so the helper is
-    // safe to call from anywhere.
-    if (errors.size === 0) return false;
-    const renderedPaths = addFormRenderablePaths(
-      this._entries,
-      this._values,
-      this.component.required_groups ?? [],
-      this.board,
-      presentComponents
-    );
-    for (const key of errors.keys()) {
-      if (renderedPaths.has(key)) return true;
-    }
-    return false;
   }
 
   private _onValueChange(e: CustomEvent<ConfigEntryValueChange>) {
@@ -655,7 +621,17 @@ export class ESPHomeAddComponentForm extends LitElement {
     fireEvent(this, "form-cancel");
   }
 
+  /** "Edit actions" adds the component, then opens that action list's editor. */
+  private _onEditActionField(e: CustomEvent<{ path: string[] }>) {
+    e.stopPropagation();
+    this._submit(e.detail.path);
+  }
+
   private _onSubmit() {
+    this._submit(null);
+  }
+
+  private _submit(actionField: string[] | null) {
     // Submit computes the full error map itself; a pending live check
     // would only re-add a subset of it.
     clearTimeout(this._liveValidateTimer);
@@ -681,15 +657,22 @@ export class ESPHomeAddComponentForm extends LitElement {
 
     // Validate the entire schema. If anything fails, surface the
     // errors inline (the shared form will pick them up by path).
-    const errors = validateEntries(
+    const errors = addFormValidate(
       this._entries,
       this._values,
       presentComponents,
-      this.board?.esphome.platform ?? null
+      this.board
     );
     if (errors.size > 0) {
       this._errors = errors;
-      const visible = this._anyErrorIsVisible(errors, presentComponents);
+      const visible = addFormAnyErrorRenderable(
+        errors,
+        this._entries,
+        this._values,
+        this.component.required_groups ?? [],
+        this.board,
+        presentComponents
+      );
       if (!visible) {
         // Hidden-validation case: every error key lands on an entry
         // the user can't see in required-only mode (advanced or
@@ -718,7 +701,7 @@ export class ESPHomeAddComponentForm extends LitElement {
 
     const fields = coerceFields(this._entries, this._values);
 
-    fireEvent(this, "form-submit", { fields });
+    fireEvent(this, "form-submit", { fields, actionField });
   }
 }
 

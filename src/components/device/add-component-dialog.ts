@@ -22,12 +22,7 @@ import { exclusiveBusTarget } from "../../util/bus-availability.js";
 import type { BusPrefill } from "../../util/bus-constraint-prefill.js";
 import { collectExistingIds } from "../../util/default-component-id.js";
 import { DialogOpenController } from "../../util/dialog-open-controller.js";
-import {
-  buildFeaturedId,
-  featuredEntryForId,
-  isFeaturedId,
-  resolveFeaturedComponentId,
-} from "../../util/featured-id.js";
+import { buildFeaturedId, featuredEntryForId } from "../../util/featured-id.js";
 import { fireEvent } from "../../util/fire-event.js";
 import { formatApiError } from "../../util/format-api-error.js";
 import { withMergedSourcePresence } from "../../util/merged-source-presence.js";
@@ -37,7 +32,6 @@ import {
   getCachedCatalogIndex,
   loadCatalog,
 } from "../../util/yaml-completion-catalog.js";
-import { findAddedSection } from "../../util/yaml-sections.js";
 import { parseTopLevelComponents } from "../../util/yaml-serialize.js";
 import {
   classReferenceNeedsForm,
@@ -53,6 +47,7 @@ import {
   navigateToDep,
   popDetour,
 } from "./add-component-dialog-dep-nav.js";
+import { type AddedBlock, addedLanding } from "./add-component-dialog-landing.js";
 import {
   hydrateForSelection,
   type SelectionHost,
@@ -71,17 +66,6 @@ import "./add-component-form.js";
 import type { ESPHomeAddComponentForm } from "./add-component-form.js";
 import "./component-catalog.js";
 import type { ESPHomeComponentCatalog } from "./component-catalog.js";
-
-/** A block just merged into the YAML, for the post-add lookup. */
-interface AddedBlock {
-  /** The YAML the merge returned, pinned so a host re-binding `yaml` can't
-   *  reorder what the lookup reads. */
-  yaml: string;
-  /** Catalog id, still in its raw `featured.<board>.<local>` form when the
-   *  entry is board-curated; `_selectAndClose` resolves it. */
-  componentId: string;
-  instanceId?: string;
-}
 
 registerMdiIcons({
   close: mdiClose,
@@ -760,36 +744,18 @@ export class ESPHomeAddComponentDialog extends LitElement {
   }
 
   /**
-   * Land the editor on the block just added, then close. A board-curated
-   * entry's catalog id is the synthetic `featured.<board>.<local>`, which
-   * matches no section key, so it is resolved before the lookup. Selecting
-   * before the close keeps the event in the tree; an unlocatable block
-   * leaves the previous selection alone rather than navigating somewhere
-   * wrong.
+   * Land the editor on the block just added, then close. Selecting before
+   * the close keeps the event in the tree; an unlocatable block leaves the
+   * previous selection alone rather than navigating somewhere wrong.
    */
   private _selectAndClose(added: AddedBlock | null, board: BoardCatalogEntry | null) {
-    if (added) {
-      const componentId = resolveFeaturedComponentId(added.componentId, board);
-      // A featured id the board can't resolve is a catalog bug in this same
-      // (lockstep) release: it can never match a section key, so the jump
-      // below is skipped with nothing else to show for it.
-      if (isFeaturedId(componentId)) {
-        console.warn(
-          `Board carries no featured entry for '${componentId}'; skipping the post-add jump.`
-        );
-      }
-      const target = findAddedSection(added.yaml, componentId, added.instanceId);
-      if (target) {
-        const { sectionKey, fromLine, toLine } = target;
-        fireEvent(this, "section-select", { sectionKey, fromLine });
-        // Both events, as a navigator click sends: `section-select` moves
-        // the navigator and the form, and only `yaml-highlight` scrolls the
-        // YAML pane to the block.
-        fireEvent(this, "yaml-highlight", {
-          range: { fromLine, toLine },
-          scroll: true,
-        });
-      }
+    const landing = added ? addedLanding(added, board) : null;
+    if (landing) {
+      fireEvent(this, "section-select", landing.select);
+      // Both events, as a navigator click sends: `section-select` moves
+      // the navigator and the form, and only `yaml-highlight` scrolls the
+      // YAML pane to the block.
+      fireEvent(this, "yaml-highlight", { range: landing.range, scroll: true });
     }
     this._dialog.open = false;
     this._selected = null;
@@ -850,9 +816,11 @@ export class ESPHomeAddComponentDialog extends LitElement {
     return navigateToDep(this as unknown as DepNavHost, e.detail.domain, values);
   }
 
-  private _onFormSubmit(e: CustomEvent<{ fields: Record<string, unknown> }>) {
+  private _onFormSubmit(
+    e: CustomEvent<{ fields: Record<string, unknown>; actionField: string[] | null }>
+  ) {
     e.stopPropagation();
-    return this._submitComponent(e.detail.fields);
+    return this._submitComponent(e.detail.fields, false, e.detail.actionField);
   }
 
   // Armed only in the form view; the catalog has no selection for Enter
@@ -873,7 +841,11 @@ export class ESPHomeAddComponentDialog extends LitElement {
    * ``notify`` toasts on a successful close — the configless path has no
    * form Add-click to confirm the add otherwise.
    */
-  private async _submitComponent(fields: Record<string, unknown>, notify = false) {
+  private async _submitComponent(
+    fields: Record<string, unknown>,
+    notify = false,
+    actionField: string[] | null = null
+  ) {
     if (!this._selected || !this.configuration || this._submitting) return;
     // Same pre-await target and basis snapshot as the bundle flow. `board`
     // rides along: it resolves the added id below and is a host-owned prop
@@ -982,6 +954,7 @@ export class ESPHomeAddComponentDialog extends LitElement {
             yaml,
             componentId: this._selected.id,
             instanceId: typeof newId === "string" ? newId : undefined,
+            actionField,
           },
           board
         );
