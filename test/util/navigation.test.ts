@@ -91,18 +91,17 @@ describe("navigate", () => {
     expect(popstateCalls).toHaveLength(1);
   });
 
-  it("replaces the current entry when asked to", async () => {
+  it.each([
+    ["a deep-linked null state", null],
+    ["an in-app state", { d: "doc", n: 3 }],
+  ])("replaces the current entry and keeps %s", async (_, state) => {
     const replaceStateSpy = vi.fn();
-    (window.history as unknown as Record<string, unknown>).replaceState = replaceStateSpy;
+    Object.assign(window.history, { replaceState: replaceStateSpy, state });
 
     expect(await navigate("/packages", { replace: true })).toBe(true);
 
     expect(pushStateSpy).not.toHaveBeenCalled();
-    expect(replaceStateSpy).toHaveBeenCalledWith(
-      { d: expect.any(String), n: expect.any(Number) },
-      "",
-      "/packages"
-    );
+    expect(replaceStateSpy).toHaveBeenCalledWith(state, "", "/packages");
     const popstateCalls = dispatchSpy.mock.calls.filter(
       (call) => (call[0] as Event).type === "popstate"
     );
@@ -393,6 +392,25 @@ describe("goBackOrHome", () => {
     expect(backSpy).not.toHaveBeenCalled();
     // navigate() owns the guard on this branch — exactly one prompt.
     expect(guard).toHaveBeenCalledTimes(1);
+    expect(pushStateSpy).toHaveBeenCalledWith(
+      { d: expect.any(String), n: expect.any(Number) },
+      "",
+      "/"
+    );
+  });
+
+  it("still goes home after a replace on a deep-linked entry", async () => {
+    historyState = null;
+    Object.assign(window.history, {
+      replaceState: (state: unknown) => {
+        historyState = state;
+      },
+    });
+
+    await navigate("/packages", { replace: true });
+    await goBackOrHome();
+
+    expect(backSpy).not.toHaveBeenCalled();
     expect(pushStateSpy).toHaveBeenCalledWith(
       { d: expect.any(String), n: expect.any(Number) },
       "",

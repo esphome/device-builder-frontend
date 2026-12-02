@@ -25,9 +25,10 @@ let pushCounter = 0;
  *  ``false`` when the active leave guard kept the page. */
 export async function navigate(url: string, { replace = false } = {}): Promise<boolean> {
   if (!(await runLeaveGuard())) return false;
-  const state = { d: DOC_TOKEN, n: ++pushCounter };
-  if (replace) window.history.replaceState(state, "", withBase(url));
-  else window.history.pushState(state, "", withBase(url));
+  // A replace keeps the entry's state: stamping a deep-linked null would make
+  // goBackOrHome() pop out of the dashboard.
+  if (replace) window.history.replaceState(window.history.state, "", withBase(url));
+  else window.history.pushState({ d: DOC_TOKEN, n: ++pushCounter }, "", withBase(url));
   window.dispatchEvent(new PopStateEvent("popstate"));
   return true;
 }
