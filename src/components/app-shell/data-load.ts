@@ -14,11 +14,36 @@ export function applyPreferences(host: ESPHomeApp, prefs: UserPreferences): void
   host._remoteComputeOnly = prefs.remote_compute_only;
   host._hideDeviceBuilder = prefs.hide_device_builder;
   host._versionHistoryEnabled = prefs.version_history_enabled;
-  host._dashboardPrefs = pickDashboardPrefs(prefs);
+  host._dashboardPrefs = seedDashboardPrefs(host, prefs);
+}
+
+// Dashboard changes made before the first snapshot, merged over it when it seeds.
+const earlyDashboardPatches = new WeakMap<ESPHomeApp, Partial<DashboardPrefs>>();
+
+/** The dashboard slice of *prefs* with any change made before it was seeded. */
+export function seedDashboardPrefs(
+  host: ESPHomeApp,
+  prefs: UserPreferences
+): DashboardPrefs {
+  const early = earlyDashboardPatches.get(host);
+  earlyDashboardPatches.delete(host);
+  return { ...pickDashboardPrefs(prefs), ...early };
+}
+
+/** Merge *patch* into the dashboard slice, or hold it until the slice is seeded. */
+export function patchDashboardPrefs(
+  host: ESPHomeApp,
+  patch: Partial<DashboardPrefs>
+): void {
+  if (host._dashboardPrefs) {
+    host._dashboardPrefs = { ...host._dashboardPrefs, ...patch };
+  } else {
+    earlyDashboardPatches.set(host, { ...earlyDashboardPatches.get(host), ...patch });
+  }
 }
 
 /** The dashboard's view and table slice of *prefs*. */
-export function pickDashboardPrefs(prefs: UserPreferences): DashboardPrefs {
+function pickDashboardPrefs(prefs: UserPreferences): DashboardPrefs {
   return {
     dashboard_view: prefs.dashboard_view,
     table_page_size: prefs.table_page_size,

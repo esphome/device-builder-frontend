@@ -11,6 +11,7 @@ import {
 } from "../../../src/api/types/system.js";
 import type { ESPHomeApp } from "../../../src/components/app-shell.js";
 import { handleEvent } from "../../../src/components/app-shell/events.js";
+import { onSetDashboardPrefs } from "../../../src/components/app-shell/settings-actions.js";
 import type { DashboardPrefs } from "../../../src/context/index.js";
 
 function prefs(over: Partial<UserPreferences> = {}): UserPreferences {
@@ -107,6 +108,27 @@ describe("handleEvent INITIAL_STATE preferences", () => {
     );
     expect(host._dashboardPrefs?.dashboard_view).toBe("table");
   });
+
+  it.each([
+    ["still in flight", false],
+    ["already saved", true],
+  ])(
+    "merges a dashboard change made before the first snapshot (%s)",
+    async (_, settle) => {
+      const host = {
+        ...makeHost(),
+        _api: { updatePreferences: vi.fn(async () => ({})) },
+      };
+      onSetDashboardPrefs(
+        host as unknown as ESPHomeApp,
+        new CustomEvent("set-dashboard-prefs", { detail: { table_page_size: 50 } })
+      );
+      if (settle) await Promise.resolve().then(() => Promise.resolve());
+      expect(host._prefsWritesInFlight).toBe(settle ? 0 : 1);
+      dispatch(host, snapshot(prefs()));
+      expect(host._dashboardPrefs?.table_page_size).toBe(50);
+    }
+  );
 
   it("keeps a seeded dashboard slice while a write is in flight", () => {
     const host = makeHost();

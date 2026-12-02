@@ -14,6 +14,7 @@ import {
 import type { DashboardPrefs } from "../../context/index.js";
 import { notifyError } from "../../util/notify.js";
 import type { ESPHomeApp } from "../app-shell.js";
+import { patchDashboardPrefs } from "./data-load.js";
 import { patchOffloadPairing } from "./events.js";
 
 interface OptimisticSetting<T> {
@@ -66,7 +67,7 @@ export function onSetDashboardPrefs(
   host: ESPHomeApp,
   e: CustomEvent<Partial<DashboardPrefs>>
 ): void {
-  host._dashboardPrefs = host._dashboardPrefs && { ...host._dashboardPrefs, ...e.detail };
+  patchDashboardPrefs(host, e.detail);
   savePrefsLogged(host, e.detail, "Failed to save dashboard preferences:");
 }
 
