@@ -20,6 +20,8 @@ export {
   experienceLevelContext,
   expertModeContext,
   firmwareJobsContext,
+  firmwareRepositoryAccessEnabledContext,
+  firmwareRepositoryAllowUnauthenticatedContext,
   hideDeviceBuilderContext,
   importableDevicesContext,
   integrationDocsContext,

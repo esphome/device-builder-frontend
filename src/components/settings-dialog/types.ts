@@ -1,5 +1,6 @@
 export type Section =
   | "appearance"
+  | "firmware_repository"
   | "language"
   | "storage"
   | "build_server"
@@ -26,6 +27,11 @@ export const SECTIONS: SectionDef[] = [
     icon: "palette-outline",
     iconActive: "palette",
     labelKey: "settings.appearance",
+  },
+  {
+    id: "firmware_repository",
+    icon: "archive-outline",
+    labelKey: "settings.firmware_repository",
   },
   { id: "language", icon: "translate", labelKey: "settings.language" },
   { id: "storage", icon: "harddisk", labelKey: "settings.storage" },

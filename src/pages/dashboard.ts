@@ -154,6 +154,8 @@ import "../components/encryption-key-dialog.js";
 import type { ESPHomeEncryptionKeyDialog } from "../components/encryption-key-dialog.js";
 import "../components/packages/file-list-dialog.js";
 import type { ESPHomeFirmwareInstallDialog } from "../components/firmware-install-dialog.js";
+import type { ESPHomeFirmwareRepositoryDialog } from "../components/firmware-repository/esphome-firmware-repository-dialog.js";
+import "../components/firmware-repository/esphome-firmware-repository-dialog.js";
 import type { ESPHomeBulkLabelsDialog } from "../components/labels/bulk-labels-dialog.js";
 import type { ESPHomeLogsDialog } from "../components/logs-dialog.js";
 import "../components/discovered-device-card.js";
@@ -341,6 +343,8 @@ export class ESPHomePageDashboard extends LitElement {
   @query("esphome-command-dialog") _commandDialog!: ESPHomeCommandDialog;
   @query("esphome-firmware-install-dialog")
   _firmwareDialog!: ESPHomeFirmwareInstallDialog;
+  @query("esphome-firmware-repository-dialog")
+  _firmwareRepositoryDialog!: ESPHomeFirmwareRepositoryDialog;
   @query("esphome-board-reselect-dialog")
   _boardReselectDialog!: ESPHomeBoardReselectDialog;
   @query("esphome-logs-dialog") _logsDialog!: ESPHomeLogsDialog;
@@ -999,6 +1003,18 @@ export class ESPHomePageDashboard extends LitElement {
     void this._fileListDialog?.showDependencies(device.configuration);
   _downloadFirmware = (device: ConfiguredDevice) =>
     this._firmwareDialog.downloadArtifacts(device);
+  _openFirmwareRepository = (e: CustomEvent<ConfiguredDevice>) =>
+    this._firmwareRepositoryDialog.open(
+      e.detail.configuration,
+      e.detail.friendly_name || e.detail.name
+    );
+  _saveFirmwareRepository = (device: ConfiguredDevice) => {
+    if (this._activeJobs.has(device.configuration)) return;
+    this._firmwareRepositoryDialog.openSave(
+      device.configuration,
+      device.friendly_name || device.name
+    );
+  };
   _onRequestDownloadFirmware = (e: CustomEvent<ConfiguredDevice>) =>
     this._downloadFirmware(e.detail);
 
