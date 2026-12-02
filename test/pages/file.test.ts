@@ -332,15 +332,36 @@ describe("esphome-page-file delete", () => {
     expect(open).toHaveBeenCalledWith("common/base.yaml");
   });
 
-  test("after the delete, returns to the packages list without a save prompt", () => {
+  test("after the delete, pops the dead entry without a save prompt", () => {
     const page = makePage({ _yaml: "unsaved: 1\n" });
+    window.history.replaceState({}, "");
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
+
+    try {
+      page._onDeleted(
+        new CustomEvent("file-deleted", { detail: { path: "common/base.yaml" } })
+      );
+    } finally {
+      window.history.replaceState(null, "");
+    }
+
+    expect(page._savedYaml).toBe(page._yaml);
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  test("a delete on a deep-linked file replaces it with the packages list", () => {
+    const page = makePage({ _yaml: "unsaved: 1\n" });
+    window.history.replaceState(null, "");
+    const back = vi.spyOn(window.history, "back").mockImplementation(() => {});
 
     page._onDeleted(
       new CustomEvent("file-deleted", { detail: { path: "common/base.yaml" } })
     );
 
     expect(page._savedYaml).toBe(page._yaml);
-    expect(navigate).toHaveBeenCalledWith("/packages");
+    expect(back).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith("/packages", { replace: true });
   });
 
   test("a delete finishing after leaving the page doesn't navigate", () => {
@@ -505,7 +526,7 @@ describe("esphome-page-file rename", () => {
       })
     );
 
-    expect(navigate).toHaveBeenCalledWith("/file/shared/base.yaml");
+    expect(navigate).toHaveBeenCalledWith("/file/shared/base.yaml", { replace: true });
   });
 
   test.each([

@@ -21,10 +21,14 @@ function clearLeaveGuard(guard: LeaveGuard): void {
 const DOC_TOKEN = Math.random().toString(36).slice(2);
 let pushCounter = 0;
 
-/** Navigate to *url*; resolves ``false`` when the active leave guard kept the page. */
-export async function navigate(url: string): Promise<boolean> {
+/** Navigate to *url* (in place of the current entry when *replace*); resolves
+ *  ``false`` when the active leave guard kept the page. */
+export async function navigate(url: string, { replace = false } = {}): Promise<boolean> {
   if (!(await runLeaveGuard())) return false;
-  window.history.pushState({ d: DOC_TOKEN, n: ++pushCounter }, "", withBase(url));
+  // A replace keeps the entry's state: stamping a deep-linked null would make
+  // goBackOrHome() pop out of the dashboard.
+  if (replace) window.history.replaceState(window.history.state, "", withBase(url));
+  else window.history.pushState({ d: DOC_TOKEN, n: ++pushCounter }, "", withBase(url));
   window.dispatchEvent(new PopStateEvent("popstate"));
   return true;
 }
@@ -59,7 +63,7 @@ export async function navigateOrReload(url: string): Promise<boolean> {
 /** True when the current entry carries a non-null object state (a
  *  ``navigate()`` stamp or a guard's re-push) rather than a fresh page
  *  load, so there is a same-session entry to pop back to. */
-function hasPushedHistoryEntry(): boolean {
+export function hasPushedHistoryEntry(): boolean {
   return window.history.state !== null && typeof window.history.state === "object";
 }
 

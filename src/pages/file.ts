@@ -43,7 +43,11 @@ import { espHomeStyles } from "../styles/shared.js";
 import { runBulkUpdate } from "../util/bulk-update.js";
 import { ConfigLoadController } from "../util/config-load-controller.js";
 import { fileEditorUrl, fileNameOf, folderOf } from "../util/file-paths.js";
-import { navigate, PopLeaveGuardController } from "../util/navigation.js";
+import {
+  hasPushedHistoryEntry,
+  navigate,
+  PopLeaveGuardController,
+} from "../util/navigation.js";
 import { LONG_TOAST_DURATION_MS, notifyError, notifySuccess } from "../util/notify.js";
 import { registerMdiIcons } from "../util/register-icons.js";
 import { renderAsyncState } from "../util/render-async-state.js";
@@ -542,7 +546,8 @@ export class ESPHomePageFile extends LitElement {
       const newPath = await renameFile(this._api, this._localize, e.detail);
       // The user may have moved on while the rename ran.
       if (newPath !== null && this.isConnected && this.path === e.detail.path) {
-        await navigate(fileEditorUrl(newPath));
+        // Replace the old path's entry so Back doesn't reopen a file that's gone.
+        await navigate(fileEditorUrl(newPath), { replace: true });
       }
     } finally {
       this._renamingPath = null;
@@ -555,7 +560,9 @@ export class ESPHomePageFile extends LitElement {
     if (!this.isConnected || e.detail.path !== this.path) return;
     // The file is gone; leaving must not prompt to save it back.
     this._savedYaml = this._yaml;
-    void navigate("/packages");
+    // Pop the dead entry so Back can't return to it.
+    if (hasPushedHistoryEntry()) window.history.back();
+    else void navigate("/packages", { replace: true });
   };
 }
 
