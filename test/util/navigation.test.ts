@@ -91,6 +91,35 @@ describe("navigate", () => {
     expect(popstateCalls).toHaveLength(1);
   });
 
+  it("replaces the current entry when asked to", async () => {
+    const replaceStateSpy = vi.fn();
+    (window.history as unknown as Record<string, unknown>).replaceState = replaceStateSpy;
+
+    expect(await navigate("/packages", { replace: true })).toBe(true);
+
+    expect(pushStateSpy).not.toHaveBeenCalled();
+    expect(replaceStateSpy).toHaveBeenCalledWith(
+      { d: expect.any(String), n: expect.any(Number) },
+      "",
+      "/packages"
+    );
+    const popstateCalls = dispatchSpy.mock.calls.filter(
+      (call) => (call[0] as Event).type === "popstate"
+    );
+    expect(popstateCalls).toHaveLength(1);
+  });
+
+  it("leaves history alone on a refused replace", async () => {
+    const replaceStateSpy = vi.fn();
+    (window.history as unknown as Record<string, unknown>).replaceState = replaceStateSpy;
+    setLeaveGuard(() => Promise.resolve(false));
+
+    expect(await navigate("/packages", { replace: true })).toBe(false);
+
+    expect(replaceStateSpy).not.toHaveBeenCalled();
+    expect(dispatchSpy).not.toHaveBeenCalled();
+  });
+
   it("calls the registered guard exactly once before pushing state", async () => {
     const guard = vi.fn(() => Promise.resolve(true));
     setLeaveGuard(guard);
