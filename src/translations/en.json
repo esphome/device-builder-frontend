@@ -2141,7 +2141,8 @@
       "open_failed": "Could not open the serial port for Wi-Fi setup. If the device just restarted, unplug it, plug it back in and retry.",
       "port_busy": "The device is busy with another operation. Close it and try again.",
       "load_failed": "Could not load the Wi-Fi setup dialog. Check your connection and try again.",
-      "no_response_after_install": "The device didn't answer after installing, so Wi-Fi couldn't be set up. It may not have started: some boards need settings from their own configuration to power up. Open Logs to see what it prints."
+      "no_response_after_install": "The device didn't answer after installing, so Wi-Fi couldn't be set up. It may not have started: some boards need settings from their own configuration to power up. Open Logs to see what it prints.",
+      "no_response_after_install_pico": "The Pico didn't answer after installing, so Wi-Fi couldn't be set up. It may not have started: some boards need settings from their own configuration to power up. Connect to it, then open Logs to see what it prints."
     },
     "flash": {
       "title": "Install firmware",

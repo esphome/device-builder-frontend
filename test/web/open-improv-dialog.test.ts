@@ -491,6 +491,18 @@ describe("reportSilentAfterInstall", () => {
     );
   });
 
+  it("uses the caller's message when given one", () => {
+    reportSilentAfterInstall(
+      { improv: false, provisioned: false, shown: true },
+      localize,
+      "web.improv.no_response_after_install_pico"
+    );
+    expect(toast.warning).toHaveBeenCalledWith(
+      "web.improv.no_response_after_install_pico",
+      expect.any(Object)
+    );
+  });
+
   it.each([
     ["the device answered", { improv: true, provisioned: false, shown: true }],
     [

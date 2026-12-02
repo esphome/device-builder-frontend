@@ -91,7 +91,8 @@ describe("esphome-web-pico-connect-card first-time setup", () => {
     expect((el as any)._port).toBeUndefined();
     expect(reportSilentAfterInstall).toHaveBeenCalledWith(
       { improv: false, provisioned: false },
-      expect.any(Function)
+      expect.any(Function),
+      "web.improv.no_response_after_install_pico"
     );
   });
 });

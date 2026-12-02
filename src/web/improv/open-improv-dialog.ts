@@ -59,10 +59,11 @@ export interface ImprovOptions {
 /** Explain a device that never answered Wi-Fi setup right after its first install. */
 export function reportSilentAfterInstall(
   result: ImprovResult,
-  localize: LocalizeFunc
+  localize: LocalizeFunc,
+  messageKey = "web.improv.no_response_after_install"
 ): void {
   if (!result.shown || result.improv) return;
-  notifyWarning(localize("web.improv.no_response_after_install"), {
+  notifyWarning(localize(messageKey), {
     duration: LONG_TOAST_DURATION_MS,
   });
 }

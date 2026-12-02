@@ -101,7 +101,12 @@ export class ESPHomeWebPicoConnectCard extends LitElement {
     if (!this.isConnected) return;
     // The Pico's CDC only transmits while DTR is asserted.
     const result = await openImprovDialog(port, this._localize, { keepLines: true });
-    reportSilentAfterInstall(result, this._localize);
+    // No Logs action until the Pico is connected, so its message says Connect first.
+    reportSilentAfterInstall(
+      result,
+      this._localize,
+      "web.improv.no_response_after_install_pico"
+    );
     if (result.improv) this._adoptPort(port);
   }
 
