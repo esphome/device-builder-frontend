@@ -5,7 +5,7 @@ import {
   type RequiredGroup,
 } from "../../api/types/config-entries.js";
 import { entryAtPath } from "../../util/config-entry-tree.js";
-import type { ValidationError } from "../../util/config-validation.js";
+import { validateEntries, type ValidationError } from "../../util/config-validation.js";
 import { buildFormRenderPlan, planNeedsUserInput } from "./config-entry-form-plan.js";
 import {
   collectRenderablePaths,
@@ -80,18 +80,63 @@ export function addFormHasUnsatisfiedConstraint(
   );
 }
 
-/** *errors* without those on action-list fields, which the add form can't fill. */
-export function withoutActionFieldErrors(
+/**
+ * Validate the add form's *values*. Errors on action lists are dropped:
+ * those are edited after the add, so the form can't fill them.
+ */
+export function addFormValidate(
   entries: ConfigEntry[],
-  errors: Map<string, ValidationError>
+  values: Record<string, unknown>,
+  presentComponents: ReadonlySet<string>,
+  board: BoardCatalogEntry | null
 ): Map<string, ValidationError> {
-  const kept = new Map<string, ValidationError>();
-  for (const [key, err] of errors) {
-    if (entryAtPath(entries, key.split("."))?.type !== ConfigEntryType.TRIGGER) {
-      kept.set(key, err);
+  const errors = validateEntries(
+    entries,
+    values,
+    presentComponents,
+    board?.esphome.platform ?? null
+  );
+  for (const key of [...errors.keys()]) {
+    if (entryAtPath(entries, key.split("."))?.type === ConfigEntryType.TRIGGER) {
+      errors.delete(key);
     }
   }
-  return kept;
+  return errors;
+}
+
+/** True if any error in the map has the `validation.required` code. */
+export function hasRequiredErrors(errors: Map<string, ValidationError>): boolean {
+  for (const e of errors.values()) {
+    if (e.code === "validation.required") return true;
+  }
+  return false;
+}
+
+/**
+ * True when at least one error lands on an entry the add form renders.
+ * Built on `addFormRenderablePaths` so the check stays in lockstep with the
+ * form's render filter; otherwise an error on a hidden field would bail the
+ * submit silently.
+ */
+export function addFormAnyErrorRenderable(
+  errors: Map<string, ValidationError>,
+  entries: ConfigEntry[],
+  values: Record<string, unknown>,
+  requiredGroups: RequiredGroup[],
+  board: BoardCatalogEntry | null,
+  presentComponents: ReadonlySet<string>
+): boolean {
+  const renderedPaths = addFormRenderablePaths(
+    entries,
+    values,
+    requiredGroups,
+    board,
+    presentComponents
+  );
+  for (const key of errors.keys()) {
+    if (renderedPaths.has(key)) return true;
+  }
+  return false;
 }
 
 /**

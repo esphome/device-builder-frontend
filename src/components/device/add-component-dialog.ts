@@ -18,17 +18,11 @@ import {
 import { primaryHeaderDialogStyles } from "../../styles/dialog-chrome.js";
 import { fullscreenMobileDialog } from "../../styles/dialog-mobile.js";
 import { espHomeStyles } from "../../styles/shared.js";
-import { joinActionFieldPath } from "../../util/action-field-path.js";
 import { exclusiveBusTarget } from "../../util/bus-availability.js";
 import type { BusPrefill } from "../../util/bus-constraint-prefill.js";
 import { collectExistingIds } from "../../util/default-component-id.js";
 import { DialogOpenController } from "../../util/dialog-open-controller.js";
-import {
-  buildFeaturedId,
-  featuredEntryForId,
-  isFeaturedId,
-  resolveFeaturedComponentId,
-} from "../../util/featured-id.js";
+import { buildFeaturedId, featuredEntryForId } from "../../util/featured-id.js";
 import { fireEvent } from "../../util/fire-event.js";
 import { formatApiError } from "../../util/format-api-error.js";
 import { withMergedSourcePresence } from "../../util/merged-source-presence.js";
@@ -38,7 +32,6 @@ import {
   getCachedCatalogIndex,
   loadCatalog,
 } from "../../util/yaml-completion-catalog.js";
-import { findAddedSection } from "../../util/yaml-sections.js";
 import { parseTopLevelComponents } from "../../util/yaml-serialize.js";
 import {
   classReferenceNeedsForm,
@@ -54,6 +47,7 @@ import {
   navigateToDep,
   popDetour,
 } from "./add-component-dialog-dep-nav.js";
+import { type AddedBlock, addedLanding } from "./add-component-dialog-landing.js";
 import {
   hydrateForSelection,
   type SelectionHost,
@@ -62,9 +56,7 @@ import { addComponentDialogStyles } from "./add-component-dialog.styles.js";
 import { coerceFields } from "./add-component-form-coerce.js";
 import { addFormNeedsUserInput } from "./add-component-form-filter.js";
 import { buildInitialValues } from "./add-component-form-seed.js";
-import { sectionKeyFromLocation } from "./automation-editor/serialise.js";
 import { componentDialogTitle } from "./component-card-category-label.js";
-import { resolveComponentId } from "./device-section-config/shortcut-target.js";
 import { fireSectionEvent } from "./section-editor.js";
 
 import "@home-assistant/webawesome/dist/components/icon/icon.js";
@@ -74,19 +66,6 @@ import "./add-component-form.js";
 import type { ESPHomeAddComponentForm } from "./add-component-form.js";
 import "./component-catalog.js";
 import type { ESPHomeComponentCatalog } from "./component-catalog.js";
-
-/** A block just merged into the YAML, for the post-add lookup. */
-interface AddedBlock {
-  /** The YAML the merge returned, pinned so a host re-binding `yaml` can't
-   *  reorder what the lookup reads. */
-  yaml: string;
-  /** Catalog id, still in its raw `featured.<board>.<local>` form when the
-   *  entry is board-curated; `_selectAndClose` resolves it. */
-  componentId: string;
-  instanceId?: string;
-  /** Action-list field whose "Edit actions" submitted the add; lands on its editor. */
-  actionField?: string[] | null;
-}
 
 registerMdiIcons({
   close: mdiClose,
@@ -765,61 +744,22 @@ export class ESPHomeAddComponentDialog extends LitElement {
   }
 
   /**
-   * Land the editor on the block just added, then close. A board-curated
-   * entry's catalog id is the synthetic `featured.<board>.<local>`, which
-   * matches no section key, so it is resolved before the lookup. Selecting
-   * before the close keeps the event in the tree; an unlocatable block
-   * leaves the previous selection alone rather than navigating somewhere
-   * wrong.
+   * Land the editor on the block just added, then close. Selecting before
+   * the close keeps the event in the tree; an unlocatable block leaves the
+   * previous selection alone rather than navigating somewhere wrong.
    */
   private _selectAndClose(added: AddedBlock | null, board: BoardCatalogEntry | null) {
-    if (added) {
-      const componentId = resolveFeaturedComponentId(added.componentId, board);
-      // A featured id the board can't resolve is a catalog bug in this same
-      // (lockstep) release: it can never match a section key, so the jump
-      // below is skipped with nothing else to show for it.
-      if (isFeaturedId(componentId)) {
-        console.warn(
-          `Board carries no featured entry for '${componentId}'; skipping the post-add jump.`
-        );
-      }
-      const target = findAddedSection(added.yaml, componentId, added.instanceId);
-      if (target) {
-        const { sectionKey, fromLine, toLine } = target;
-        const actionKey = this._actionSectionKey(added, sectionKey, fromLine);
-        fireEvent(
-          this,
-          "section-select",
-          actionKey ? { sectionKey: actionKey } : { sectionKey, fromLine }
-        );
-        // Both events, as a navigator click sends: `section-select` moves
-        // the navigator and the form, and only `yaml-highlight` scrolls the
-        // YAML pane to the block.
-        fireEvent(this, "yaml-highlight", {
-          range: { fromLine, toLine },
-          scroll: true,
-        });
-      }
+    const landing = added ? addedLanding(added, board) : null;
+    if (landing) {
+      fireEvent(this, "section-select", landing.select);
+      // Both events, as a navigator click sends: `section-select` moves
+      // the navigator and the form, and only `yaml-highlight` scrolls the
+      // YAML pane to the block.
+      fireEvent(this, "yaml-highlight", { range: landing.range, scroll: true });
     }
     this._dialog.open = false;
     this._selected = null;
     this._resetDetourState();
-  }
-
-  /** Automation-editor key for the added instance's *actionField*, or null. */
-  private _actionSectionKey(
-    added: AddedBlock,
-    sectionKey: string,
-    fromLine: number
-  ): string | null {
-    if (!added.actionField) return null;
-    const componentId = resolveComponentId(added.yaml, sectionKey, fromLine);
-    if (componentId === null) return null;
-    return sectionKeyFromLocation({
-      kind: "component_action",
-      component_id: componentId,
-      field: joinActionFieldPath(added.actionField),
-    });
   }
 
   /** Surface the merged YAML as an unsaved editor draft (host saves explicitly). */
