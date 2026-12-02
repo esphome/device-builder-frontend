@@ -156,6 +156,14 @@ describe("dashboard view from preferences", () => {
     expect(localStorage.getItem("esphome-dashboard-view")).toBeNull();
   });
 
+  it("keeps a ?view=table deep link when cards is already saved at mount", async () => {
+    shell._dashboardPrefs = prefs(DashboardView.CARDS);
+    window.history.replaceState({}, "", "/?view=table");
+    const page = await shell.mount();
+
+    expect(page._view).toBe(DashboardView.TABLE);
+  });
+
   describe("across a remount", () => {
     beforeEach(() => {
       shell._dashboardPrefs = prefs(DashboardView.CARDS);
