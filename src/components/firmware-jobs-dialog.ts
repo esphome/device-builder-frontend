@@ -31,6 +31,7 @@ import {
   devicesContext,
   firmwareJobsContext,
   localizeContext,
+  versionContext,
 } from "../context/index.js";
 import { primaryDialogHeaderStyles } from "../styles/dialog-header.js";
 import { espHomeStyles } from "../styles/shared.js";
@@ -41,7 +42,7 @@ import { fireEvent } from "../util/fire-event.js";
 import { cancelFirmwareJob } from "../util/firmware-job-actions.js";
 import { firmwareJobDisplayName } from "../util/firmware-job-display.js";
 import { navigate } from "../util/navigation.js";
-import { notifyError } from "../util/notify.js";
+import { LONG_TOAST_DURATION_MS, notifyError, notifySuccess } from "../util/notify.js";
 import { NowTickController } from "../util/now-tick-controller.js";
 import { pairingDisplayName } from "../util/pairing-display-name.js";
 import { postInstallShowLogsHandler } from "../util/post-install-logs.js";
@@ -54,7 +55,7 @@ import type { ESPHomeConfirmDialog } from "./confirm-dialog.js";
 import type { ESPHomeFirmwareInstallDialog } from "./firmware-install-dialog.js";
 import { firmwareJobsDialogStyles } from "./firmware-jobs-dialog/styles.js";
 import type { ESPHomeLogsDialog } from "./logs-dialog.js";
-import { canResetBuildEnv } from "./remote-build-hint.js";
+import { canResetBuildEnv, resettablePairings } from "./remote-build-hint.js";
 import { firmwareJobsListStyles } from "./shared/firmware-jobs-list-styles.js";
 import "./firmware-install-dialog.js";
 import "./logs-dialog.js";
@@ -89,6 +90,10 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
   @consume({ context: devicesContext, subscribe: true })
   @state()
   _devices: ConfiguredDevice[] = [];
+  @consume({ context: versionContext, subscribe: true })
+  @state()
+  private _esphomeVersion = "";
+
   @consume({ context: buildOffloadPairingsContext, subscribe: true })
   @state()
   _pairings: Map<string, PairingSummary> | null = null;
@@ -109,10 +114,14 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
   @state() private _installDialogMounted = false;
   @query("#reset-local-confirm") private _confirmDialog!: ESPHomeConfirmDialog;
   @query("#reset-peer-confirm") private _resetPeerConfirmDialog!: ESPHomeConfirmDialog;
+  @query("#reset-all-peers-confirm")
+  private _resetAllConfirmDialog!: ESPHomeConfirmDialog;
+  @query("#prune-confirm") private _pruneConfirmDialog!: ESPHomeConfirmDialog;
 
   // The pairing a pending remote-reset confirm targets; null when the
   // confirm dialog is closed.
   @state() private _pendingResetPeer: { pin_sha256: string; label: string } | null = null;
+  @state() private _pendingResetAll: PairingSummary[] = [];
 
   private _onPostInstallShowLogs = postInstallShowLogsHandler(
     () => this._logsDialog,
@@ -126,7 +135,12 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
     return this._ticker.now;
   }
 
+  // Rendering every history row is costly and the list is invisible while
+  // closed, so it only exists from open() until the hide animation ends.
+  @state() private _listMounted = false;
+
   open() {
+    this._listMounted = true;
     this._dialog.open = true;
     this._ticker.start();
   }
@@ -144,6 +158,10 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
     this._confirmDialog.open();
   }
 
+  openPruneBuildEnv() {
+    this._pruneConfirmDialog.open();
+  }
+
   // Same entry-point shape for the REMOTE reset, gated on the pairing
   // still being reset-capable (a race with disconnect/unpair no-ops).
   openResetPeerBuildEnv(pin_sha256: string) {
@@ -154,6 +172,15 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
       label: pairingDisplayName(pairing),
     };
     this._resetPeerConfirmDialog.open();
+  }
+
+  // Entry point for resetting every reset-capable build server at once.
+  openResetAllPeerBuildEnv() {
+    const targets = resettablePairings(this._pairings);
+    if (targets.length === 0) return;
+    // Snapshot so the confirmed set matches the count the dialog showed.
+    this._pendingResetAll = targets;
+    this._resetAllConfirmDialog.open();
   }
 
   private _onRequestDownloadFirmware = async (e: CustomEvent<ConfiguredDevice>) => {
@@ -226,7 +253,13 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
               : nothing
           }
         </div>
-        ${hasJobs ? renderGroups(this, active, terminal) : renderEmpty(this._localize)}
+        ${
+          !this._listMounted
+            ? nothing
+            : hasJobs
+              ? renderGroups(this, active, terminal)
+              : renderEmpty(this._localize)
+        }
       </esphome-base-dialog>
       <esphome-command-dialog
         @open-settings=${this._onOpenSettings}
@@ -262,11 +295,31 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
         })}
         @confirm=${this._onResetPeerConfirmed}
       ></esphome-confirm-dialog>
+      <esphome-confirm-dialog
+        id="reset-all-peers-confirm"
+        ?destructive=${true}
+        heading=${this._localize("firmware_jobs.reset_all_peers_confirm_title", {
+          count: this._pendingResetAll.length,
+        })}
+        confirm-label=${this._localize("firmware_jobs.reset_all_peers_confirm_button")}
+        message=${this._localize("firmware_jobs.reset_all_peers_confirm_message")}
+        @confirm=${this._onResetAllPeersConfirmed}
+      ></esphome-confirm-dialog>
+      <esphome-confirm-dialog
+        id="prune-confirm"
+        heading=${this._localize("firmware_jobs.prune_confirm_title")}
+        confirm-label=${this._localize("firmware_jobs.prune_confirm_button")}
+        message=${this._localize("firmware_jobs.prune_confirm_message", {
+          version: this._esphomeVersion,
+        })}
+        @confirm=${this._onPruneConfirmed}
+      ></esphome-confirm-dialog>
     `;
   }
 
   private _onAfterHide = (): void => {
     this._dialog.open = false;
+    this._listMounted = false;
     this._ticker.stop();
   };
 
@@ -303,6 +356,19 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
     this._commandDialog.followJob(job, this._jobDisplayName(job));
   };
 
+  private _onPruneConfirmed = async () => {
+    let job: FirmwareJob;
+    try {
+      job = await this._api.firmwarePruneBuildEnv();
+    } catch (err) {
+      notifyError(
+        this._localize("firmware_jobs.prune_failed", { detail: getErrorMessage(err) })
+      );
+      return;
+    }
+    this._commandDialog.followJob(job, this._jobDisplayName(job));
+  };
+
   private _onResetPeerConfirmed = async () => {
     // Deliberately not cleared: the closing dialog's heading/message still
     // bind to it, and the next openResetPeerBuildEnv overwrites it anyway.
@@ -326,6 +392,48 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
     // A busy refusal surfaces in this job's stream (the mirror fails
     // with a retry-when-idle message), not as a command error.
     this._commandDialog.followJob(job, this._jobDisplayName(job));
+  };
+
+  private _onResetAllPeersConfirmed = async () => {
+    const targets = this._pendingResetAll;
+    const results = await Promise.allSettled(
+      targets.map((p) =>
+        this._api.remoteBuildResetPeerBuildEnv({ pin_sha256: p.pin_sha256 })
+      )
+    );
+    let started = 0;
+    results.forEach((result, i) => {
+      if (result.status === "fulfilled") {
+        started++;
+        return;
+      }
+      notifyError(
+        this._localize("firmware_jobs.reset_peer_failed", {
+          label: pairingDisplayName(targets[i]),
+          detail: getErrorMessage(result.reason),
+        }),
+        { duration: LONG_TOAST_DURATION_MS }
+      );
+    });
+    if (started === 0) return;
+    const failed = started < targets.length;
+    notifySuccess(
+      this._localize("firmware_jobs.reset_all_peers_started", { count: started }),
+      // On a partial failure the jobs list stays closed: the modal would
+      // sit above the toaster and hide which servers refused (they have
+      // no job row). Offer the list from the toast instead.
+      failed
+        ? {
+            duration: LONG_TOAST_DURATION_MS,
+            action: {
+              label: this._localize("firmware_jobs.menu_item"),
+              onClick: () => this.open(),
+            },
+          }
+        : undefined
+    );
+    // The wipes run as ordinary jobs; show the list so they can be watched.
+    if (!failed) this.open();
   };
 
   private _onClearHistory = async () => {

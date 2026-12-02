@@ -19,6 +19,8 @@
  *     Safari, all Chromium) to render the value as bullets without
  *     altering the underlying text. Editing still works through the
  *     bullets; the user just sees dots.
+ *   - Copy / cut / drag output has masked values replaced by a fixed
+ *     placeholder (see `yaml-sensitive-clipboard.ts`).
  *   - A reveal flag toggled via `setRevealSensitiveEffect` clears
  *     all decorations so the toolbar's reveal button can flip the
  *     whole editor at once.
@@ -33,6 +35,7 @@ import {
 } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView } from "@codemirror/view";
 import { SENSITIVE_MASK_DECLARATIONS } from "../styles/sensitive-mask.js";
+import { sensitiveClipboardExtension } from "./yaml-sensitive-clipboard.js";
 import { findSensitiveValueRanges } from "./yaml-sensitive-scan.js";
 
 export const setRevealSensitiveEffect = StateEffect.define<boolean>();
@@ -66,9 +69,15 @@ function computeDecorations(
   return Decoration.set(built, true);
 }
 
+export interface SensitiveMaskOptions {
+  /** Pasted / dropped text still holds the masked placeholder. */
+  onUnresolvedPlaceholder?: () => void;
+}
+
 export function sensitiveValueMaskExtension(
   initialReveal = false,
-  maskAllValues = false
+  maskAllValues = false,
+  options: SensitiveMaskOptions = {}
 ): Extension {
   // Holds the current reveal flag so the field can short-circuit
   // when the user has the toolbar reveal button on.
@@ -106,7 +115,16 @@ export function sensitiveValueMaskExtension(
     provide: (f) => EditorView.decorations.from(f),
   });
 
-  return [revealedField, decoField, sensitiveMaskTheme];
+  // Copy / cut / drag must not leak what the decorations hide.
+  const clipboard = sensitiveClipboardExtension((state) => {
+    const out: { from: number; to: number }[] = [];
+    state
+      .field(decoField)
+      .between(0, state.doc.length, (from, to) => void out.push({ from, to }));
+    return out;
+  }, options.onUnresolvedPlaceholder);
+
+  return [revealedField, decoField, clipboard, sensitiveMaskTheme];
 }
 
 const sensitiveMaskTheme = EditorView.theme({

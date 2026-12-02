@@ -844,6 +844,17 @@ describe("ESPHomeAPI — typed command wrappers", () => {
     await expect(pending).resolves.toEqual(job);
   });
 
+  it("firmwarePruneBuildEnv sends firmware/prune_build_env and returns the job", async () => {
+    const api = makeApi();
+    const ws = await connect(api);
+    const pending = api.firmwarePruneBuildEnv();
+    const sent = ws.sentAs<{ command: string; message_id: string }>(0);
+    expect(sent.command).toBe("firmware/prune_build_env");
+    const job = { job_id: "p1", job_type: "prune_build_env", configuration: "" };
+    ws.receive({ message_id: sent.message_id, result: job });
+    await expect(pending).resolves.toEqual(job);
+  });
+
   it("getEncryptionKey returns an empty string for a non-string key", async () => {
     const api = makeApi();
     const ws = await connect(api);
@@ -2475,6 +2486,19 @@ describe("ESPHomeAPI — firmware download (HTTP)", () => {
       url: "/api/firmware/download?token=a%20b%2Fc%2Bd",
       filename: "kitchen-firmware.elf",
     });
+  });
+
+  it("passes the served file's md5 through with the download URL", async () => {
+    const api = makeApi();
+    vi.spyOn(api, "firmwareDownloadToken").mockResolvedValue({
+      token: "t",
+      filename: "kitchen-firmware.factory.bin",
+      md5: "d41d8cd98f00b204e9800998ecf8427e",
+    });
+
+    const result = await api.firmwareDownloadUrl("kitchen.yaml", "firmware.factory.bin");
+
+    expect(result.md5).toBe("d41d8cd98f00b204e9800998ecf8427e");
   });
 
   it("fetches the bytes for Web Serial flashing", async () => {

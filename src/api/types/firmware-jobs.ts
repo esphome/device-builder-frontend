@@ -20,6 +20,7 @@ export enum JobType {
   INSTALL = "install",
   CLEAN = "clean",
   RESET_BUILD_ENV = "reset_build_env",
+  PRUNE_BUILD_ENV = "prune_build_env",
   RENAME = "rename",
   /** ``esphome analyze-memory``: compiles, then prints a flash / RAM report. */
   ANALYZE_MEMORY = "analyze_memory",
@@ -139,6 +140,13 @@ export interface FirmwareJobResult {
    *  flashes on its next wake) — unlike the job row's raw
    *  ``is_deferred_install``, a failed deferred compile reports false. */
   queued_update_armed: boolean;
+}
+
+// firmware/download_token's reply; md5 is of the file the download serves.
+export interface FirmwareDownloadToken {
+  token: string;
+  filename: string;
+  md5?: string;
 }
 
 export interface FirmwareBinary {

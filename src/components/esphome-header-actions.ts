@@ -1,5 +1,6 @@
 import { consume } from "@lit/context";
 import {
+  mdiAlertOutline,
   mdiArchiveOutline,
   mdiCheck,
   mdiCog,
@@ -11,6 +12,7 @@ import {
   mdiEyeOutline,
   mdiKeyVariant,
   mdiMagnify,
+  mdiPackageVariantClosed,
   mdiPlaylistCheck,
   mdiUpdate,
   mdiWifiCog,
@@ -21,10 +23,14 @@ import type { AdoptableDevice } from "../api/types/devices.js";
 import type { FirmwareJob } from "../api/types/firmware-jobs.js";
 import { JobStatus } from "../api/types/firmware-jobs.js";
 import type { OffloaderAlertSnapshotEntry } from "../api/types/remote-build-events.js";
+import type { PairingSummary } from "../api/types/remote-build.js";
+import type { DiskUsage } from "../api/types/system.js";
 import type { LocalizeFunc } from "../common/localize.js";
 import {
   buildOffloadAlertsContext,
+  buildOffloadPairingsContext,
   desktopUpdateCapableContext,
+  diskUsageContext,
   firmwareJobsContext,
   importableDevicesContext,
   localizeContext,
@@ -32,17 +38,22 @@ import {
 } from "../context/index.js";
 import { dropdownMenuStyles } from "../styles/dropdown-menu.js";
 import { espHomeStyles } from "../styles/shared.js";
+import { isApplePlatform } from "../util/apple-platform.js";
+import { isDiskSpaceLow } from "../util/disk-usage.js";
 import { fireEvent } from "../util/fire-event.js";
 import { navigate } from "../util/navigation.js";
 import { registerMdiIcons } from "../util/register-icons.js";
 import { OPEN_COMMAND_PALETTE_EVENT } from "./command-palette-actions.js";
 import { headerActionsStyles } from "./esphome-header-actions.styles.js";
 import { OverflowMenuElement } from "./overflow-menu-element.js";
+import { resettablePairings } from "./remote-build-hint.js";
+import type { Section } from "./settings-dialog/types.js";
 
 import "@home-assistant/webawesome/dist/components/icon/icon.js";
 import "@home-assistant/webawesome/dist/components/tooltip/tooltip.js";
 
 registerMdiIcons({
+  "alert-outline": mdiAlertOutline,
   "archive-outline": mdiArchiveOutline,
   check: mdiCheck,
   cog: mdiCog,
@@ -53,23 +64,12 @@ registerMdiIcons({
   "eye-off-outline": mdiEyeOffOutline,
   "eye-outline": mdiEyeOutline,
   "key-variant": mdiKeyVariant,
+  "package-variant-closed": mdiPackageVariantClosed,
   magnify: mdiMagnify,
   "playlist-check": mdiPlaylistCheck,
   update: mdiUpdate,
   "wifi-cog": mdiWifiCog,
 });
-
-/** True on Apple platforms, where the search shortcut uses the ⌘ glyph.
- *  ``userAgentData`` first; ``navigator.platform`` is deprecated but remains
- *  the only signal on Firefox and Safari. Read lazily and guarded so importing
- *  the module never touches an absent ``navigator``. */
-function isApplePlatform(): boolean {
-  if (typeof navigator === "undefined") return false;
-  return /mac|iphone|ipad/i.test(
-    (navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform ??
-      navigator.platform
-  );
-}
 
 @customElement("esphome-header-actions")
 export class ESPHomeHeaderActions extends OverflowMenuElement {
@@ -89,6 +89,15 @@ export class ESPHomeHeaderActions extends OverflowMenuElement {
   @consume({ context: buildOffloadAlertsContext, subscribe: true })
   @state()
   private _offloaderAlerts: Map<string, OffloaderAlertSnapshotEntry> | null = null;
+
+  /** Paired build servers, for the "reset all build servers" menu entry. */
+  @consume({ context: buildOffloadPairingsContext, subscribe: true })
+  @state()
+  private _pairings: Map<string, PairingSummary> | null = null;
+  /** Low free space badges the kebab and routes Settings to Storage. */
+  @consume({ context: diskUsageContext, subscribe: true })
+  @state()
+  private _diskUsage: DiskUsage | null = null;
 
   /** True on the dashboard route. Dashboard-only menu entries
    *  (Archived Devices) hide elsewhere; their dialog is hosted on the
@@ -168,6 +177,7 @@ export class ESPHomeHeaderActions extends OverflowMenuElement {
         ? this._localize("layout.more_options_with_count", { count: activeCount })
         : this._localize("dashboard.more_options");
     const hasAlerts = this._offloaderAlertsCount() > 0;
+    const diskLow = isDiskSpaceLow(this._diskUsage);
     const ignoredCount = this._importableDevices.filter((d) => d.ignored).length;
     // ⌘ is a locale-independent Apple glyph; the "Ctrl" label localizes (STRG in German).
     const searchShortcut = this._isApplePlatform
@@ -183,7 +193,7 @@ export class ESPHomeHeaderActions extends OverflowMenuElement {
       >
         <wa-icon library="mdi" name="dots-vertical"></wa-icon>
         ${
-          activeCount > 0 || hasAlerts
+          activeCount > 0 || hasAlerts || diskLow
             ? html`<span class="menu-btn-badge" aria-hidden="true"></span>`
             : nothing
         }
@@ -224,6 +234,18 @@ export class ESPHomeHeaderActions extends OverflowMenuElement {
                 >
                   <wa-icon library="mdi" name="key-variant"></wa-icon>
                   <span class="menu-item-label">${this._localize("layout.secrets")}</span>
+                </div>
+                <div
+                  class="menu-item"
+                  role="menuitem"
+                  tabindex="0"
+                  @click=${this._openPackages}
+                  @keydown=${this._onItemKeydown}
+                >
+                  <wa-icon library="mdi" name="package-variant-closed"></wa-icon>
+                  <span class="menu-item-label"
+                    >${this._localize("layout.packages")}</span
+                  >
                 </div>
                 <div
                   class="menu-item"
@@ -291,6 +313,21 @@ export class ESPHomeHeaderActions extends OverflowMenuElement {
                   <wa-icon library="mdi" name="cog-refresh"></wa-icon>
                   ${this._localize("layout.reset_build_env")}
                 </div>
+                ${
+                  // Two or more: a single server already has its own reset button.
+                  resettablePairings(this._pairings).length >= 2
+                    ? html`<div
+                        class="menu-item"
+                        role="menuitem"
+                        tabindex="0"
+                        @click=${this._openResetAllPeerBuildEnv}
+                        @keydown=${this._onItemKeydown}
+                      >
+                        <wa-icon library="mdi" name="cog-refresh"></wa-icon>
+                        ${this._localize("layout.reset_all_build_servers")}
+                      </div>`
+                    : nothing
+                }
                 <div class="menu-divider" role="separator"></div>
                 <div
                   class="menu-item"
@@ -308,6 +345,16 @@ export class ESPHomeHeaderActions extends OverflowMenuElement {
                       ? html`<span class="menu-item-count"
                           >${this._offloaderAlertsCount()}</span
                         >`
+                      : nothing
+                  }
+                  ${
+                    diskLow
+                      ? html`<wa-icon
+                          class="menu-item-warning"
+                          library="mdi"
+                          name="alert-outline"
+                          label=${this._localize("layout.low_disk_space")}
+                        ></wa-icon>`
                       : nothing
                   }
                 </div>
@@ -390,6 +437,11 @@ export class ESPHomeHeaderActions extends OverflowMenuElement {
     void navigate("/secrets");
   }
 
+  private _openPackages() {
+    this._close();
+    void navigate("/packages");
+  }
+
   /** Opens the Wi-Fi credentials dialog on demand. The kebab item
    *  is always present (its label tracks ``_onboardingPending`` —
    *  setup vs change), so a user can both complete first-run setup
@@ -410,9 +462,22 @@ export class ESPHomeHeaderActions extends OverflowMenuElement {
     fireEvent(this, "open-reset-build-env");
   }
 
+  private _openResetAllPeerBuildEnv() {
+    this._close();
+    fireEvent(this, "open-reset-all-peer-build-env");
+  }
+
   private _openSettings() {
     this._close();
-    fireEvent(this, "open-settings");
+    const section = this._attentionSection();
+    fireEvent(this, "open-settings", section ? { section } : undefined);
+  }
+
+  /** The section the Settings warning points at; Send builds alerts come first. */
+  private _attentionSection(): Section | undefined {
+    if (this._offloaderAlertsCount() > 0) return "build_offload";
+    if (isDiskSpaceLow(this._diskUsage)) return "storage";
+    return undefined;
   }
 
   private _openSearch() {

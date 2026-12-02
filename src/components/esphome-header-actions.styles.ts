@@ -59,6 +59,12 @@ export const headerActionsStyles = css`
      local to this menu. */
   .menu {
     min-width: 220px;
+    /* Fixed below the header with no natural bound; on short screens
+       (landscape wall tablets) the lower rows would fall off-screen
+       out of reach, so cap to the viewport and scroll inside. */
+    max-height: calc(100dvh - var(--esphome-header-height, 48px) - var(--wa-space-s));
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .menu-item wa-icon {
@@ -81,6 +87,16 @@ export const headerActionsStyles = css`
   .menu-item .check {
     font-size: 14px;
     color: var(--esphome-primary);
+  }
+
+  /* Beats ".menu-item wa-icon"; same amber as the kebab badge. */
+  .menu-item .menu-item-warning {
+    margin-left: auto;
+    color: var(--esphome-warning, #f59e0b);
+  }
+
+  .menu-item .menu-item-count + .menu-item-warning {
+    margin-left: var(--wa-space-2xs);
   }
 
   .menu-item-count {

@@ -27,7 +27,7 @@ import {
 import { fireEvent } from "../../util/fire-event.js";
 import { registerMdiIcons } from "../../util/register-icons.js";
 import {
-  categorizeSections,
+  catalogCoreKeys,
   parseYamlAutomations,
   parseYamlTopLevelSections,
   sectionKeyOf,
@@ -36,6 +36,7 @@ import {
 import { tourAnchor } from "../guided-tour/tour-anchor.js";
 import type { HighlightRange } from "../yaml-editor.js";
 import { CacheTickController } from "./cache-tick-controller.js";
+import { CatalogIndexController } from "./catalog-index-controller.js";
 import { deviceNavigatorStyles } from "./device-navigator.styles.js";
 import { deriveNavigatorBuckets, type NavigatorBuckets } from "./navigator-buckets.js";
 import { groupRowsByDomain } from "./navigator-groups.js";
@@ -101,7 +102,7 @@ export class ESPHomeDeviceNavigator extends LitElement {
 
   protected readonly _reveal = new NavigatorRevealController(this, () => ({
     selectedLine: this._selectedLine,
-    buckets: this._deriveBuckets(this.yaml),
+    buckets: this._buckets(),
     openSections: this.openSections,
     filtering: this._query.trim().length > 0,
   }));
@@ -118,6 +119,12 @@ export class ESPHomeDeviceNavigator extends LitElement {
   /** Memoised on the YAML source so the parse pipeline runs once per
    *  edit, not per render. See {@link deriveNavigatorBuckets}. */
   private _deriveBuckets = memoizeOne(deriveNavigatorBuckets);
+
+  private readonly _catalogIndex = new CatalogIndexController(this, () => this._api);
+
+  private _buckets(): NavigatorBuckets {
+    return this._deriveBuckets(this.yaml, catalogCoreKeys(this._catalogIndex.index()));
+  }
 
   /** Memoised on the rows identity so the Components regroup is stable
    *  across idle re-renders (selection/hover); collapse is render-time. */
@@ -176,6 +183,10 @@ export class ESPHomeDeviceNavigator extends LitElement {
    *  so the first round-trip is orphaned. */
   @property({ type: Boolean })
   platformReady = false;
+
+  /** Hide the "+ Add …" actions; they write through device-only commands. */
+  @property({ type: Boolean })
+  readonly = false;
 
   @query("esphome-add-config-dialog")
   private _addConfigDialog!: ESPHomeAddConfigDialog;
@@ -285,7 +296,7 @@ export class ESPHomeDeviceNavigator extends LitElement {
   }
 
   protected render() {
-    const buckets = this._deriveBuckets(this.yaml);
+    const buckets = this._buckets();
     const { core, components, automations } = buckets;
     const isGroupOpen = (key: string) => !this._collapsedGroups.has(key);
 
@@ -351,6 +362,10 @@ export class ESPHomeDeviceNavigator extends LitElement {
         ],
       },
     ];
+    // A read-only host (a package file) has no device to add things to; the blurbs talk about adding.
+    if (this.readonly) {
+      for (const section of sections) Object.assign(section, { actions: [], desc: "" });
+    }
 
     // Labels resolve once per (yaml, catalog tick, platform, name, locale)
     // via the memo, so typing only re-runs the cheap match predicate.
@@ -419,7 +434,11 @@ export class ESPHomeDeviceNavigator extends LitElement {
           @automation-added=${this._onAutomationAdded}
         ></esphome-add-script-dialog>
         <header class="card-header">
-          <h2 class="card-title truncate">${this._localize("device.navigator_title")}</h2>
+          <h2 class="card-title truncate">
+            ${this._localize(
+              this.readonly ? "device.navigator_title_file" : "device.navigator_title"
+            )}
+          </h2>
           <div class="header-actions">
             ${
               showSearchToggle
@@ -456,7 +475,11 @@ export class ESPHomeDeviceNavigator extends LitElement {
           ${
             filtering
               ? nothing
-              : html`<p class="italic">${this._localize("device.navigator_desc")}</p>`
+              : html`<p class="italic">
+                  ${this._localize(
+                    this.readonly ? "device.navigator_desc_file" : "device.navigator_desc"
+                  )}
+                </p>`
           }
           <div class="separator"></div>
           ${
@@ -555,8 +578,7 @@ export class ESPHomeDeviceNavigator extends LitElement {
    */
   private _kickoffNameResolves(): void {
     if (!this._api) return;
-    const sections = parseYamlTopLevelSections(this.yaml);
-    const { core, components } = categorizeSections(sections);
+    const { core, components } = this._buckets();
     const platform = this.platform || undefined;
     for (const item of [...core, ...components]) {
       const id = sectionKeyOf(item);
