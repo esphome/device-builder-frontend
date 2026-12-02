@@ -18,6 +18,7 @@ import {
 import { primaryHeaderDialogStyles } from "../../styles/dialog-chrome.js";
 import { fullscreenMobileDialog } from "../../styles/dialog-mobile.js";
 import { espHomeStyles } from "../../styles/shared.js";
+import { joinActionFieldPath } from "../../util/action-field-path.js";
 import { exclusiveBusTarget } from "../../util/bus-availability.js";
 import type { BusPrefill } from "../../util/bus-constraint-prefill.js";
 import { collectExistingIds } from "../../util/default-component-id.js";
@@ -61,7 +62,9 @@ import { addComponentDialogStyles } from "./add-component-dialog.styles.js";
 import { coerceFields } from "./add-component-form-coerce.js";
 import { addFormNeedsUserInput } from "./add-component-form-filter.js";
 import { buildInitialValues } from "./add-component-form-seed.js";
+import { sectionKeyFromLocation } from "./automation-editor/serialise.js";
 import { componentDialogTitle } from "./component-card-category-label.js";
+import { resolveComponentId } from "./device-section-config/shortcut-target.js";
 import { fireSectionEvent } from "./section-editor.js";
 
 import "@home-assistant/webawesome/dist/components/icon/icon.js";
@@ -81,6 +84,8 @@ interface AddedBlock {
    *  entry is board-curated; `_selectAndClose` resolves it. */
   componentId: string;
   instanceId?: string;
+  /** Action-list field whose "Edit actions" submitted the add; lands on its editor. */
+  actionField?: string[] | null;
 }
 
 registerMdiIcons({
@@ -781,7 +786,12 @@ export class ESPHomeAddComponentDialog extends LitElement {
       const target = findAddedSection(added.yaml, componentId, added.instanceId);
       if (target) {
         const { sectionKey, fromLine, toLine } = target;
-        fireEvent(this, "section-select", { sectionKey, fromLine });
+        const actionKey = this._actionSectionKey(added, sectionKey, fromLine);
+        fireEvent(
+          this,
+          "section-select",
+          actionKey ? { sectionKey: actionKey } : { sectionKey, fromLine }
+        );
         // Both events, as a navigator click sends: `section-select` moves
         // the navigator and the form, and only `yaml-highlight` scrolls the
         // YAML pane to the block.
@@ -794,6 +804,22 @@ export class ESPHomeAddComponentDialog extends LitElement {
     this._dialog.open = false;
     this._selected = null;
     this._resetDetourState();
+  }
+
+  /** Automation-editor key for the added instance's *actionField*, or null. */
+  private _actionSectionKey(
+    added: AddedBlock,
+    sectionKey: string,
+    fromLine: number
+  ): string | null {
+    if (!added.actionField) return null;
+    const componentId = resolveComponentId(added.yaml, sectionKey, fromLine);
+    if (componentId === null) return null;
+    return sectionKeyFromLocation({
+      kind: "component_action",
+      component_id: componentId,
+      field: joinActionFieldPath(added.actionField),
+    });
   }
 
   /** Surface the merged YAML as an unsaved editor draft (host saves explicitly). */
@@ -850,9 +876,11 @@ export class ESPHomeAddComponentDialog extends LitElement {
     return navigateToDep(this as unknown as DepNavHost, e.detail.domain, values);
   }
 
-  private _onFormSubmit(e: CustomEvent<{ fields: Record<string, unknown> }>) {
+  private _onFormSubmit(
+    e: CustomEvent<{ fields: Record<string, unknown>; actionField: string[] | null }>
+  ) {
     e.stopPropagation();
-    return this._submitComponent(e.detail.fields);
+    return this._submitComponent(e.detail.fields, false, e.detail.actionField);
   }
 
   // Armed only in the form view; the catalog has no selection for Enter
@@ -873,7 +901,11 @@ export class ESPHomeAddComponentDialog extends LitElement {
    * ``notify`` toasts on a successful close — the configless path has no
    * form Add-click to confirm the add otherwise.
    */
-  private async _submitComponent(fields: Record<string, unknown>, notify = false) {
+  private async _submitComponent(
+    fields: Record<string, unknown>,
+    notify = false,
+    actionField: string[] | null = null
+  ) {
     if (!this._selected || !this.configuration || this._submitting) return;
     // Same pre-await target and basis snapshot as the bundle flow. `board`
     // rides along: it resolves the added id below and is a host-owned prop
@@ -982,6 +1014,7 @@ export class ESPHomeAddComponentDialog extends LitElement {
             yaml,
             componentId: this._selected.id,
             instanceId: typeof newId === "string" ? newId : undefined,
+            actionField,
           },
           board
         );

@@ -1,5 +1,11 @@
 import type { BoardCatalogEntry } from "../../api/types/boards.js";
-import type { ConfigEntry, RequiredGroup } from "../../api/types/config-entries.js";
+import {
+  type ConfigEntry,
+  ConfigEntryType,
+  type RequiredGroup,
+} from "../../api/types/config-entries.js";
+import { entryAtPath } from "../../util/config-entry-tree.js";
+import type { ValidationError } from "../../util/config-validation.js";
 import { buildFormRenderPlan, planNeedsUserInput } from "./config-entry-form-plan.js";
 import {
   collectRenderablePaths,
@@ -50,7 +56,8 @@ export function addFormRenderablePaths(
  * Whether an unmet constraint should hold the Add button. Only one the user
  * can act on here counts: a member the required-only paint drops (an
  * advanced leaf, a NESTED block with no field and nothing for its enable
- * switch to write) must not leave the component impossible to add.
+ * switch to write) or an action list (edited after the add) must not leave
+ * the component impossible to add.
  */
 export function addFormHasUnsatisfiedConstraint(
   entries: ConfigEntry[],
@@ -59,12 +66,32 @@ export function addFormHasUnsatisfiedConstraint(
   board: BoardCatalogEntry | null,
   presentComponents: ReadonlySet<string>
 ): boolean {
-  return buildFormRenderPlan(
+  const plan = buildFormRenderPlan(
     entries,
     values,
     requiredGroups,
     addFormFilterOptions(values, board, presentComponents)
-  ).unmet.some((constraint) => constraint.actionable);
+  );
+  return plan.unmet.some((constraint) =>
+    constraint.keys.some((key) => {
+      const entry = plan.settable.get(key);
+      return entry !== undefined && entry.type !== ConfigEntryType.TRIGGER;
+    })
+  );
+}
+
+/** *errors* without those on action-list fields, which the add form can't fill. */
+export function withoutActionFieldErrors(
+  entries: ConfigEntry[],
+  errors: Map<string, ValidationError>
+): Map<string, ValidationError> {
+  const kept = new Map<string, ValidationError>();
+  for (const [key, err] of errors) {
+    if (entryAtPath(entries, key.split("."))?.type !== ConfigEntryType.TRIGGER) {
+      kept.set(key, err);
+    }
+  }
+  return kept;
 }
 
 /**
