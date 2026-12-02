@@ -466,7 +466,10 @@ export class ESPHomePageDashboard extends LitElement {
     // count or render duplicate badges.
     if (urlState.updates !== undefined)
       this._selectedUpdateStatus = normalizeUpdateBuckets(urlState.updates);
-    if (urlState.view !== undefined) this._view = urlState.view;
+    if (urlState.view !== undefined) {
+      this._view = urlState.view;
+      this._viewPrefs.markViewChosen();
+    }
     if (urlState.yaml !== undefined) this._yamlMode = urlState.yaml;
 
     // Seed any facet the URL didn't carry from the session store, so filters

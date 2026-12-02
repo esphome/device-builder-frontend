@@ -4,7 +4,6 @@ import type { ReactiveController } from "lit";
 import { DashboardView, SortDirection } from "../../api/types/system.js";
 import { type DashboardPrefs, dashboardPrefsContext } from "../../context/index.js";
 import type { ESPHomePageDashboard } from "../../pages/dashboard.js";
-import { readDashboardUrl } from "../../util/dashboard-url.js";
 
 const VIEW_STORAGE_KEY = "esphome-dashboard-view";
 
@@ -24,11 +23,15 @@ export class DashboardViewPrefsController implements ReactiveController {
     });
   }
 
-  /** Paint the deep-linked view, else this browser's cached one, before preferences arrive. */
+  /** Paint this browser's cached view before preferences arrive. */
   hostConnected(): void {
-    const urlView = readDashboardUrl().view;
-    this._viewChosen = urlView !== undefined;
-    this._host._view = urlView ?? readCachedView() ?? this._host._view;
+    this._viewChosen = false;
+    this._host._view = readCachedView() ?? this._host._view;
+  }
+
+  /** Keep a deep-linked view over the saved one. */
+  markViewChosen(): void {
+    this._viewChosen = true;
   }
 
   /** Switch the device list to *view* and persist it. */
