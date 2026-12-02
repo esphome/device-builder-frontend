@@ -411,7 +411,7 @@ export function createDeviceColumns(
            available newer ESPHome version is the more pressing nudge,
            and OTA-update will pick up any pending YAML changes as a
            free side-effect. Mirrors the legacy dashboard. */
-        const showUpdate = row.showUpdate;
+        const showUpdate = row.showOtaUpdate;
         const showInstall = !showUpdate && row.showModified;
         const installLabel = busyActionLabel(
           localize,

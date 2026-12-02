@@ -13,7 +13,11 @@ import {
   sortDevices,
 } from "../../util/device-sort.js";
 import { hasNoNetwork } from "../../util/device-status.js";
-import { showPendingChanges, showUpdateAvailable } from "../../util/device-sync.js";
+import {
+  showOtaUpdate,
+  showPendingChanges,
+  showUpdateAvailable,
+} from "../../util/device-sync.js";
 import { buildWebUiUrl } from "../../util/web-ui-url.js";
 import { tourAnchor } from "../guided-tour/tour-anchor.js";
 import { getActiveTourConfiguration } from "../guided-tour/tour-session.js";
@@ -144,6 +148,7 @@ export function renderCardGrid(
             ?has-pending-changes=${device.has_pending_changes === true}
             ?show-modified=${showPendingChanges(device)}
             ?show-update=${showUpdateAvailable(device)}
+            ?show-ota-update=${showOtaUpdate(device)}
             ?migration-available=${device.migration_available === true}
             .installedVersion=${rt.deployed_version}
             .availableVersion=${device.current_version}

@@ -16,8 +16,8 @@ export interface InstallActionProps {
 }
 
 /**
- * The editor footer's always-available install affordance. With an update
- * available the main button keeps the one-click OTA; the caret opens the
+ * The editor footer's always-available install affordance. With a one-click
+ * update (see showOtaUpdate) the main button keeps the OTA; the caret opens the
  * install-method picker (Web Serial / OTA / manual) so a re-flash or
  * replacement chip still has a path. Otherwise a plain Install opens the
  * picker — highlighted when there are pending changes, muted but still usable

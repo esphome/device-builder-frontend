@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { makeConfiguredDevice } from "../_make-configured-device.js";
+import { DeviceState } from "../../src/api/types/devices.js";
 import {
   deployedIdentityTrusted,
+  showOtaUpdate,
   showPendingChanges,
   showUpdateAvailable,
 } from "../../src/util/device-sync.js";
@@ -117,5 +119,44 @@ describe("device-sync mDNS gating", () => {
     });
     expect(showPendingChanges(dark)).toBe(false);
     expect(showUpdateAvailable(dark)).toBe(false);
+  });
+});
+
+describe("showOtaUpdate", () => {
+  it("offers the one-click Update for a newer ESPHome or vouched-for pending changes", () => {
+    const trusted = {
+      state: DeviceState.ONLINE,
+      active_source: "mdns",
+      deployed_identity_live: true,
+    } as const;
+    // mDNS-dark: the identity flag stays up after the device goes offline.
+    const offline = {
+      state: DeviceState.OFFLINE,
+      active_source: "ping",
+      deployed_identity_live: true,
+    } as const;
+    const untrusted = {
+      state: DeviceState.ONLINE,
+      active_source: "ping",
+      deployed_identity_live: false,
+    } as const;
+    const rows = [
+      // [update_available, has_pending_changes, runtime_state, one-click]
+      [true, false, trusted, true],
+      [true, true, trusted, true],
+      [false, true, trusted, true],
+      [false, true, untrusted, false],
+      [false, true, offline, false],
+      [true, false, offline, true],
+      [false, false, trusted, false],
+      [true, false, untrusted, false],
+    ] as const;
+    for (const [update_available, has_pending_changes, runtime_state, oneClick] of rows) {
+      expect(
+        showOtaUpdate(
+          makeConfiguredDevice({ update_available, has_pending_changes, runtime_state })
+        )
+      ).toBe(oneClick);
+    }
   });
 });

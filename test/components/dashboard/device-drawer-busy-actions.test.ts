@@ -15,7 +15,15 @@ vi.mock("../../../src/components/dashboard/device-drawer-content.js", () => ({})
 
 import { clickCollect } from "../../_dom.js";
 import { makeConfiguredDevice } from "../../_make-configured-device.js";
+import { DeviceState } from "../../../src/api/types/devices.js";
 import { footerAccent, mountDrawer, updateAvailableDevice } from "./_device-drawer.js";
+
+// Pending changes on a device whose running firmware can't be vouched for.
+const unvouchedPendingDevice = () =>
+  makeConfiguredDevice({
+    has_pending_changes: true,
+    runtime_state: { active_source: "ping", deployed_identity_live: false },
+  });
 
 describe("device-drawer busy footer actions", () => {
   it("busy Update stays enabled, reads view-progress, and emits show-progress", async () => {
@@ -38,10 +46,37 @@ describe("device-drawer busy footer actions", () => {
     ]);
   });
 
+  it("pending changes on a vouched-for device offer the one-click Update", async () => {
+    const el = await mountDrawer({
+      busy: false,
+      device: makeConfiguredDevice({
+        has_pending_changes: true,
+        runtime_state: { state: DeviceState.ONLINE },
+      }),
+    });
+    const btn = footerAccent(el);
+    expect(btn.textContent).toContain("dashboard.drawer_update");
+    expect(btn.title).toBe("dashboard.drawer_update");
+    expect(clickCollect(el, btn, ["install-device", "update-device"])).toEqual([
+      "update-device",
+    ]);
+  });
+
+  it("pending changes on an offline device keep Install", async () => {
+    const el = await mountDrawer({
+      busy: false,
+      device: makeConfiguredDevice({
+        has_pending_changes: true,
+        runtime_state: { state: DeviceState.OFFLINE },
+      }),
+    });
+    expect(footerAccent(el).textContent).toContain("dashboard.install");
+  });
+
   it("idle Install emits install-device", async () => {
     const el = await mountDrawer({
       busy: false,
-      device: makeConfiguredDevice({ has_pending_changes: true }),
+      device: unvouchedPendingDevice(),
     });
     const btn = footerAccent(el);
     expect(btn.textContent).toContain("dashboard.install");
@@ -53,7 +88,7 @@ describe("device-drawer busy footer actions", () => {
   it("busy Install stays enabled, reads view-progress, and emits show-progress", async () => {
     const el = await mountDrawer({
       busy: true,
-      device: makeConfiguredDevice({ has_pending_changes: true }),
+      device: unvouchedPendingDevice(),
     });
     const btn = footerAccent(el);
     expect(btn.disabled).toBe(false);

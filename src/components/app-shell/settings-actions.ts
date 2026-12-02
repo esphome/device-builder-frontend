@@ -11,8 +11,10 @@ import {
   type SupportedLocale,
   writeStoredLocale,
 } from "../../common/localize.js";
+import type { DashboardPrefs } from "../../context/index.js";
 import { notifyError } from "../../util/notify.js";
 import type { ESPHomeApp } from "../app-shell.js";
+import { patchDashboardPrefs } from "./data-load.js";
 import { patchOffloadPairing } from "./events.js";
 
 interface OptimisticSetting<T> {
@@ -57,10 +59,28 @@ export function onSetTheme(host: ESPHomeApp, e: CustomEvent<string>): void {
   // and revert the optimistic theme mid-flight. Theme has a localStorage
   // fallback and self-corrects on the next successful load, so a failure is
   // logged rather than reverted + toasted.
+  savePrefsLogged(host, { theme }, "Failed to save theme:");
+}
+
+// Owned here, not by the (often already detached) dashboard; logged like the theme.
+export function onSetDashboardPrefs(
+  host: ESPHomeApp,
+  e: CustomEvent<Partial<DashboardPrefs>>
+): void {
+  patchDashboardPrefs(host, e.detail);
+  savePrefsLogged(host, e.detail, "Failed to save dashboard preferences:");
+}
+
+// Counted in flight so a reconnect snapshot can't revert it; a failure is logged only.
+function savePrefsLogged(
+  host: ESPHomeApp,
+  patch: Parameters<ESPHomeApp["_api"]["updatePreferences"]>[0],
+  warn: string
+): void {
   host._prefsWritesInFlight += 1;
   host._api
-    .updatePreferences({ theme })
-    .catch((err) => console.warn("Failed to save theme:", err))
+    .updatePreferences(patch)
+    .catch((err) => console.warn(warn, err))
     .finally(() => {
       host._prefsWritesInFlight -= 1;
     });

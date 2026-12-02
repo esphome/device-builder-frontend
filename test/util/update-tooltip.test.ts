@@ -29,4 +29,10 @@ describe("updateButtonTitle", () => {
       updateButtonTitle(localize, "2024.6.0", "", "dashboard.table_action_update")
     ).toBe("dashboard.table_action_update");
   });
+
+  it("falls back to the button label when the versions match", () => {
+    expect(
+      updateButtonTitle(localize, "2026.11.0", "2026.11.0", "dashboard.update")
+    ).toBe("dashboard.update");
+  });
 });
