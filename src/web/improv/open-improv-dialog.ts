@@ -8,6 +8,7 @@ import toast from "sonner-js";
 
 import type { LocalizeFunc } from "../../common/localize.js";
 import { isRp2CdcPort } from "../../platforms/rp2/index.js";
+import { LONG_TOAST_DURATION_MS, notifyWarning } from "../../util/notify.js";
 import { releaseControlLines } from "../../util/serial-control-lines.js";
 import { openFailureMessage } from "../../util/serial-open-error.js";
 import { openLiveSerialPort } from "../../util/serial-reacquire.js";
@@ -25,9 +26,11 @@ export interface ImprovResult {
   improv: boolean;
   /** Wi-Fi credentials were successfully provisioned on the device. */
   provisioned: boolean;
+  /** The SDK dialog closed from its error state; false on a cancel or an earlier failure. */
+  failed: boolean;
 }
 
-const NO_IMPROV: ImprovResult = { improv: false, provisioned: false };
+const NO_IMPROV: ImprovResult = { improv: false, provisioned: false, failed: false };
 
 export interface ImprovOptions {
   /**
@@ -51,6 +54,18 @@ export interface ImprovOptions {
    * where nothing is re-enumerating and a dead port should fail fast.
    */
   afterReset?: boolean;
+}
+
+/** Explain a device that never answered Wi-Fi setup right after its first install. */
+export function reportSilentAfterInstall(
+  result: ImprovResult,
+  localize: LocalizeFunc,
+  messageKey = "web.improv.no_response_after_install"
+): void {
+  if (!result.failed || result.improv) return;
+  notifyWarning(localize(messageKey), {
+    duration: LONG_TOAST_DURATION_MS,
+  });
 }
 
 /** Reopen budget when no reset preceded the click: fail fast, not in 8 s. */
@@ -221,10 +236,18 @@ async function runImprov(
     dialog.addEventListener(
       "closed",
       (ev: Event) => {
-        const detail = (ev as CustomEvent<Partial<ImprovResult>>).detail ?? {};
+        const detail =
+          (
+            ev as CustomEvent<{
+              improv?: boolean;
+              provisioned?: boolean;
+              error?: boolean;
+            }>
+          ).detail ?? {};
         const result: ImprovResult = {
           improv: Boolean(detail.improv),
           provisioned: Boolean(detail.provisioned),
+          failed: Boolean(detail.error),
         };
         dialogClosed();
         // Release the port only if we opened it, and resolve once it is closed
