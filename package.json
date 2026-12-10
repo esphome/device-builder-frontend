@@ -62,7 +62,7 @@
     "@rspack/core": "2.3.3",
     "@rspack/dev-server": "2.2.2",
     "@swc/helpers": "0.5.24",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@types/w3c-web-serial": "^1.0.9",
     "@types/w3c-web-usb": "^1.0.14",
     "@types/web-bluetooth": "0.0.22",
