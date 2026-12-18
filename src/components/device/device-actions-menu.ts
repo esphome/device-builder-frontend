@@ -8,12 +8,13 @@ import {
   mdiTextBoxOutline,
 } from "@mdi/js";
 import { css, html, nothing, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import type { LocalizeFunc } from "../../common/localize.js";
 import { expertModeContext, localizeContext } from "../../context/index.js";
 import { dropdownMenuStyles } from "../../styles/dropdown-menu.js";
 import { espHomeStyles } from "../../styles/shared.js";
 import { registerMdiIcons } from "../../util/register-icons.js";
+import { ToastClearanceController } from "../../util/toast-clearance-controller.js";
 import { renderVisitWebUiLink } from "../../util/visit-web-ui-link.js";
 import { OverflowMenuElement } from "../overflow-menu-element.js";
 
@@ -51,6 +52,15 @@ export class ESPHomeDeviceActionsMenu extends OverflowMenuElement {
   /** Prebuilt ``buildWebUiUrl`` result; empty hides the Visit-web-UI item
    *  (no ``web_server:`` compiled in, or no host known yet). */
   @property({ attribute: false }) webUiUrl = "";
+
+  @query(".menu")
+  private _menu?: HTMLElement;
+
+  // The popup opens above its parent action row without resizing that row.
+  protected readonly _toastClearance = new ToastClearanceController(
+    this,
+    () => this._menu ?? this.parentElement
+  );
 
   static styles = [
     espHomeStyles,
