@@ -96,7 +96,7 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6.1.1
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -205,7 +205,7 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6.1.1
 
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
