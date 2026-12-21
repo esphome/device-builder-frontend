@@ -5,6 +5,7 @@
 import { releaseControlLines } from "../util/serial-control-lines.js";
 import { isUartBridgePort } from "../util/uart-bridge-ids.js";
 import { ESPRESSIF_USB_VID } from "./esp/index.js";
+import { isNrfPlatform } from "./nrf52/nrf-platform.js";
 import { isRp2Platform } from "./rp2/rp2-platform.js";
 import type { SerialLogsPolicy } from "./serial-logs.js";
 
@@ -12,9 +13,10 @@ import type { SerialLogsPolicy } from "./serial-logs.js";
  * A reopen asserts DTR and RTS. A policy that releases them after an open
  * (the RTL8720C's strap and reset lines) releases them after a reopen too,
  * whatever bridge the kit sits behind. Otherwise drop them where an
- * auto-reset circuit reads them (a UART bridge, an Espressif USB-JTAG), and
- * leave them up on an RP2 board, whose arduino-pico CDC only transmits while
- * DTR is asserted.
+ * auto-reset circuit reads them (a UART bridge, an Espressif USB-JTAG). Leave
+ * them up on an RP2 board, whose arduino-pico CDC only transmits while DTR is
+ * asserted, and on an nRF52 board, as its manual logs session does: the
+ * ESPHome logger takes DTR as the port being open.
  *
  * The Device Builder knows the device's platform and passes it; arduino-pico
  * ships a third of its boards under their makers' USB ids, so the port alone
@@ -32,6 +34,8 @@ export async function releaseLinesAfterReopen(
 }
 
 function keepsLinesOnReopen(port: SerialPort, targetPlatform?: string | null): boolean {
-  if (targetPlatform != null) return isRp2Platform(targetPlatform);
+  if (targetPlatform != null) {
+    return isRp2Platform(targetPlatform) || isNrfPlatform(targetPlatform);
+  }
   return !isUartBridgePort(port) && port.getInfo().usbVendorId !== ESPRESSIF_USB_VID;
 }

@@ -50,7 +50,8 @@ export function serialLogsFor(
 export type DeviceHardware = Pick<ConfiguredDevice, "mcu" | "bootloader">;
 
 const writesChip = (install: AnyBrowserInstall, mcu: string | null): boolean =>
-  !install.chips || (mcu !== null && install.chips.includes(mcu));
+  !install.chips ||
+  (mcu === null ? install.writesUnknownChip === true : install.chips.includes(mcu));
 
 const speaksBootloader = (
   install: AnyBrowserInstall,

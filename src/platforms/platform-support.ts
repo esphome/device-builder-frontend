@@ -80,6 +80,11 @@ export interface BrowserInstall<Id extends FlasherId> {
    */
   readonly chips?: readonly string[];
   /**
+   * Also offered when the device's chip is unknown, for a flasher that tells
+   * the chip apart itself once it reaches it. Needs ``chips``.
+   */
+  readonly writesUnknownChip?: boolean;
+  /**
    * The bootloaders this flasher speaks to, as the device's ``bootloader``
    * names them (ESPHome's ``nrf52: bootloader:`` values), on a platform
    * whose boards ship more than one. It is offered only to a device whose

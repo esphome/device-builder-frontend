@@ -563,6 +563,18 @@ describe("attachSerialLogStream reopen", () => {
       "rp2040",
       false,
     ],
+    [
+      "the XIAO nRF54LM20A's debugger bridge",
+      { usbVendorId: 0x2886, usbProductId: 0x0068 },
+      "nrf52",
+      false,
+    ],
+    [
+      "a XIAO nRF52840's own CDC",
+      { usbVendorId: 0x2886, usbProductId: 0x8045 },
+      "nrf52",
+      false,
+    ],
     ["an ESP32-S3's CDC", { usbVendorId: 0x303a, usbProductId: 0x1001 }, "esp32", true],
     ["a CH340 bridge", { usbVendorId: 0x1a86, usbProductId: 0x7523 }, "esp32", true],
     // The policy's release wins, whatever bridge the kit sits behind.
