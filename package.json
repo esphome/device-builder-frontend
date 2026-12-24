@@ -51,7 +51,7 @@
     "codemirror": "^6.0.2",
     "esptool-js": "^0.7.1",
     "fflate": "^0.8.4",
-    "intl-messageformat": "^12.2.1",
+    "intl-messageformat": "^13.0.0",
     "lit": "3.3.3",
     "lit-html": "3.3.3",
     "memoize-one": "^7.0.0",
