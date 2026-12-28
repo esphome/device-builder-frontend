@@ -4,9 +4,13 @@
  * waits on it then never ends: the flash stayed on "Flashing" until the
  * dialog was closed (#1896).
  */
-import type { Transport } from "esptool-js";
+import type { Transport } from "@espressif/esptool-js";
 
-import { deviceLostFrom, SerialWriteStalledError } from "../../util/serial-open-error.js";
+import {
+  deviceLostFrom,
+  SerialDeviceLostError,
+  SerialWriteStalledError,
+} from "../../util/serial-open-error.js";
 import { watchPortLost } from "../../util/serial-port-lost.js";
 import { withDeadline } from "../../util/with-deadline.js";
 
@@ -54,8 +58,12 @@ export function guardTransport(transport: Transport): void {
             () => (ended = new SerialWriteStalledError(deadlineMs))
           );
     } catch (err) {
-      // The browser can fail the stream before it reports the device gone.
-      const lost = deviceLostFrom(err);
+      // The browser can fail the stream before it reports the device gone. A
+      // write rejects with that error; a read gets a generic one from
+      // esptool-js, so there a port without a readable says it is gone.
+      const lost =
+        deviceLostFrom(err) ??
+        (transport.device.readable === null ? new SerialDeviceLostError(err) : undefined);
       if (!lost) throw err;
       throw (ended ??= lost);
     }

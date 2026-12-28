@@ -15,7 +15,7 @@ const state = vi.hoisted(() => ({
 }));
 const loaderOptions = vi.hoisted(() => ({ last: undefined as unknown }));
 
-vi.mock("esptool-js", () => {
+vi.mock("@espressif/esptool-js", () => {
   class Transport {
     constructor(
       public device: unknown,

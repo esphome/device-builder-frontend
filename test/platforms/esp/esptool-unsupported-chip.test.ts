@@ -24,7 +24,7 @@ const state: {
   commandOps: [],
 };
 
-vi.mock("esptool-js", () => {
+vi.mock("@espressif/esptool-js", () => {
   class Transport {
     constructor(
       public port: unknown,

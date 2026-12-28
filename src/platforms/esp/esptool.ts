@@ -5,7 +5,7 @@
  * needed once a detect or a flash starts. The ids and errors callers need
  * without it live in ``esp-usb.ts``.
  */
-import { ESPLoader, Transport } from "esptool-js";
+import { ESPLoader, Transport } from "@espressif/esptool-js";
 
 import { getErrorMessage } from "../../util/error-message.js";
 import {
@@ -460,11 +460,10 @@ const usbJtagHardReset = (transport: Transport) => enPulseHardReset(transport, 2
 /**
  * Pick a reset strategy based on the chip and how it's connected.
  *
- * esptool-js's ``loader.after("hard_reset")`` resolves to its
- * ``HardReset`` class which only calls ``setRTS(false)`` — that does
- * not pulse DTR / EN and leaves the chip running the stub bootloader
- * after ``writeFlash``, so the just-flashed firmware never boots and
- * the post-install logs view stays empty forever.
+ * esptool-js's ``loader.after("hard_reset")`` is not enough: on S2 / S3 /
+ * C2 / C3 it only pulses EN, which does not reach the chip on every board,
+ * and over USB-Serial/JTAG it uses the UART bridge timings. A chip left in
+ * the stub never boots the new firmware, and the logs view stays empty.
  *
  * - ESP32-S2 / S3 / C2 / C3: trigger an RTC-watchdog reset (the same
  *   trick esptool's ``--after watchdog-reset`` uses). Most reliable

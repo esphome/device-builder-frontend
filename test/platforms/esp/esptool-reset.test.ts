@@ -10,7 +10,7 @@
  * esptool-js's UsbJtagSerialReset is the *enter download mode* sequence and
  * left the XIAO ESP32-C6 in the ROM bootloader after flashing (#1678).
  */
-import type { ESPLoader, Transport } from "esptool-js";
+import type { ESPLoader, Transport } from "@espressif/esptool-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { resetAndDisconnect } from "../../../src/platforms/esp/esptool.js";
