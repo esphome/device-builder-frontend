@@ -26,7 +26,7 @@ const state: {
   main: () => Promise.reject(new Error("unset")),
 };
 
-vi.mock("esptool-js", () => {
+vi.mock("@espressif/esptool-js", () => {
   class Transport {
     constructor(
       public port: unknown,
@@ -106,7 +106,7 @@ describe("connectToPort failure log", () => {
     expect(logs).toContain("Detecting chip type... ESP8266");
     expect(logs).not.toContain("_connect_attempt default_reset");
     // Capture is removed after main() settles.
-    const { ESPLoader } = await import("esptool-js");
+    const { ESPLoader } = await import("@espressif/esptool-js");
     expect(detected.loader.debug).toBe(ESPLoader.prototype.debug);
   });
 
@@ -152,7 +152,7 @@ describe("connectToPort failure log", () => {
   it("leaves debug alone without a log callback", async () => {
     state.main = async () => "ESP8266EX";
     const detected = await connectToPort(fakePort);
-    const { ESPLoader } = await import("esptool-js");
+    const { ESPLoader } = await import("@espressif/esptool-js");
     expect(detected.loader.debug).toBe(ESPLoader.prototype.debug);
   });
 });

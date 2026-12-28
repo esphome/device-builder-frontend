@@ -65,8 +65,8 @@ export function fakeSerialPort(opts: FakeSerialPortOptions) {
     raw: port,
     signals,
     enqueue: (bytes: Uint8Array) => out?.enqueue(bytes),
-    /** The adapter goes away: the readable ends. */
-    dropLink: () => out?.close(),
+    /** The adapter goes away: the readable ends, or fails with ``err``. */
+    dropLink: (err?: unknown) => (err ? out?.error(err) : out?.close()),
   };
 }
 

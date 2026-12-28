@@ -3,10 +3,10 @@
  * unplugged stayed pending and the flash with it (#1896). The guard ends a
  * write or a read when the device goes, and a write it does not take in time.
  */
-import type { Transport } from "esptool-js";
+import { Transport } from "@espressif/esptool-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeDisconnectPort } from "../../_web-serial.js";
+import { fakeSerialPort, makeDisconnectPort } from "../../_web-serial.js";
 import {
   guardTransport,
   releaseTransportGuard,
@@ -85,6 +85,21 @@ describe("guardTransport", () => {
     await expect(transport.write(DATA)).rejects.toBe(first);
     await expect(transport.read(3000)).rejects.toBe(first);
     expect(write).toHaveBeenCalledOnce();
+  });
+
+  it("names a device esptool-js only reports as a stream that stopped", async () => {
+    const { port, raw, dropLink } = fakeSerialPort({ feed: () => {} });
+    const transport = new Transport(port, false);
+    await transport.connect();
+    void transport.readLoop();
+    guardTransport(transport);
+
+    const answer = transport.read(40_000);
+    // The browser fails the stream and takes it away; its disconnect event is still to come.
+    raw.readable = null;
+    dropLink(new DOMException("The device has been lost.", "NetworkError"));
+    await expect(answer).rejects.toBeInstanceOf(SerialDeviceLostError);
+    await expect(transport.write(DATA)).rejects.toBeInstanceOf(SerialDeviceLostError);
   });
 
   it("leaves a failed open, which the browser words the same, as it is", async () => {
