@@ -16,12 +16,7 @@ import { chipNameToVariant, chipPlatformFamily } from "../../util/chip-variant.j
 import { getErrorMessage } from "../../util/error-message.js";
 import { formatApiError } from "../../util/format-api-error.js";
 import { PickerActivationError } from "../../util/picker-activation.js";
-import {
-  namedConnectFailure,
-  openFailureMessage,
-  SerialDeviceLostError,
-  SerialWriteStalledError,
-} from "../../util/serial-open-error.js";
+import { namedConnectFailure, openFailureMessage } from "../../util/serial-open-error.js";
 import {
   type DetectedChip,
   EngineLoadError,
@@ -217,31 +212,24 @@ export async function startWebSerialInstall(
   host._step = "flashing";
   host._statusMessage = host._localize("firmware.status_flashing");
   host._flashPercent = 0;
-  let percent = 0;
   try {
     await esptool.flashFirmware(detected.loader, firmwareBytes, flashAddress, (p) => {
-      percent = p.percent;
-      if (stillCurrent()) host._flashPercent = percent;
+      if (stillCurrent()) host._flashPercent = p.percent;
     });
   } catch (err) {
     console.error("[Web Serial] Flash error:", err);
-    // 100% reached: treat as success — device may have reset during
-    // verification. Not a device that went away or stopped taking data: the
-    // last blocks may not be written.
-    const gone =
-      err instanceof SerialDeviceLostError || err instanceof SerialWriteStalledError;
-    if (gone || percent < 100) {
-      // The failure first: the release can take its whole deadline when the
-      // write that hung still holds the port.
-      if (stillCurrent()) {
-        host._fail(
-          namedConnectFailure(err, host._localize) ??
-            formatApiError(err, host._localize, "firmware.flash_failed")
-        );
-      }
-      await releaseSerial(esptool, detected);
-      return;
+    // Also at 100%: the check of what was written comes after the last block,
+    // so a failure there is firmware that is not known to be good.
+    // The failure first: the release can take its whole deadline when the
+    // write that hung still holds the port.
+    if (stillCurrent()) {
+      host._fail(
+        namedConnectFailure(err, host._localize) ??
+          formatApiError(err, host._localize, "firmware.flash_failed")
+      );
     }
+    await releaseSerial(esptool, detected);
+    return;
   }
 
   // 6. Reset

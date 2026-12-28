@@ -433,12 +433,15 @@ describe("Web Serial install when the board is unplugged during the flash (#1896
     expect(esptool.resetAndDisconnect).not.toHaveBeenCalled();
   });
 
-  it("still counts any other failure at the end as done", async () => {
-    const { host, run } = lostAt(100, new Error("Invalid head of packet"));
+  it("does not call a flash done that fails its check after the last block", async () => {
+    const { host, run } = lostAt(
+      100,
+      new Error("MD5 of file does not match data in flash!")
+    );
     await run;
 
-    expect(host._fail).not.toHaveBeenCalled();
-    expect(host._step).toBe("done");
+    expect(host._fail).toHaveBeenCalledWith("MD5 of file does not match data in flash!");
+    expect(esptool.resetAndDisconnect).not.toHaveBeenCalled();
   });
 });
 
