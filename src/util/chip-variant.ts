@@ -15,7 +15,10 @@
  * yet; recognised here so it can't be mis-read as C3.
  */
 export function chipNameToVariant(name: string): string {
-  const n = name.split("(")[0].trim().toLowerCase().replace(/-/g, "");
+  // esptool-js marks a chip whose package / eFuse id it can't read as
+  // "unknown <name>" ("unknown ESP32-C5 (revision v1.2)"); strip it first.
+  const cleaned = name.replace(/^unknown\s+/i, "");
+  const n = cleaned.split("(")[0].trim().toLowerCase().replace(/-/g, "");
   const subVariants = [
     "esp32c61",
     "esp32c31",
