@@ -12,8 +12,7 @@ export interface ChoiceCardProps {
   selected: boolean;
   /** Roving-tabindex tab stop: the checked card, or the first when none is. */
   tabbable: boolean;
-  /** Localized badge text rendered over the card border; also gives the
-   *  recommended default an accent border before it is selected. */
+  /** Localized badge text rendered over the card border. */
   badge?: string;
   disabled?: boolean;
   onSelect: () => void;

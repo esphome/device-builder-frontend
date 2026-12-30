@@ -1,7 +1,6 @@
 import { css } from "lit";
 
-/** Selectable-card styling shared by the onboarding wizard and the
- *  Settings → Experience section so the two never drift. */
+/** Selectable-card styling for the onboarding wizard's choice steps. */
 export const choiceCardStyles = css`
   .choices {
     display: flex;
@@ -36,12 +35,8 @@ export const choiceCardStyles = css`
     background: color-mix(in srgb, var(--esphome-primary), transparent 88%);
   }
 
-  /* Recommended (default) pick: accent border so it stands out before any
-     selection is made; the selected state above still wins visually via
-     its stronger background tint. */
   .choice-card.recommended {
     position: relative;
-    border-color: var(--esphome-primary);
   }
 
   /* Pill sits on the card's top border, "Most popular"-style. */
