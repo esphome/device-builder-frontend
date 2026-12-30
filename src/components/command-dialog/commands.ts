@@ -2,6 +2,7 @@ import { APIError } from "../../api/api-error.js";
 import { type FirmwareJob, JobStatus, JobType } from "../../api/types/firmware-jobs.js";
 import { ErrorCode } from "../../api/types/protocol.js";
 import { OTA_PORT } from "../../api/types/streaming.js";
+import { findDependent } from "../../util/firmware-job-chain.js";
 import { isTerminalJob, isTerminalJobStatus } from "../../util/firmware-job-status.js";
 import { isNeverFlashed } from "../../util/never-flashed.js";
 import { resumeFollowOnReady } from "../../util/resume-follow.js";
@@ -55,18 +56,6 @@ export function findDependentUpload(
 ): FirmwareJob | undefined {
   if (job.job_type !== JobType.COMPILE) return undefined;
   return findDependent(jobs, job.job_id, UPLOAD_TYPES);
-}
-
-// First job held behind *jobId* with one of *types* — the chain's dependent tail.
-function findDependent(
-  jobs: Map<string, FirmwareJob>,
-  jobId: string,
-  types: readonly JobType[]
-): FirmwareJob | undefined {
-  for (const j of jobs.values()) {
-    if (j.depends_on === jobId && types.includes(j.job_type)) return j;
-  }
-  return undefined;
 }
 
 export async function detachStream(host: ESPHomeCommandDialog): Promise<void> {

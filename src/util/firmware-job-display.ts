@@ -3,6 +3,7 @@ import type { FirmwareJob } from "../api/types/firmware-jobs.js";
 import { JobType } from "../api/types/firmware-jobs.js";
 import type { LocalizeFunc } from "../common/localize.js";
 import { fileStemOf, renamedConfiguration } from "./file-paths.js";
+import { findDependent } from "./firmware-job-chain.js";
 
 // Where a received remote build's YAML is extracted, relative to the
 // receiver's config dir (the backend's ``REMOTE_BUILDS_SUBDIR``).
@@ -54,11 +55,14 @@ export function firmwareJobTypeLabel(job: FirmwareJob, localize: LocalizeFunc): 
  *   so the title stays consistent with offloader-side rendering.
  * - Otherwise prefer the configured device's friendly name → fall
  *   back to ``name`` → fall back to the raw configuration filename.
+ *   A rename's compile builds a YAML that is not a listed device yet;
+ *   pass *jobs* to name it after the device being renamed.
  */
 export function firmwareJobDisplayName(
   job: FirmwareJob,
   devices: ConfiguredDevice[],
-  localize: LocalizeFunc
+  localize: LocalizeFunc,
+  jobs?: Map<string, FirmwareJob>
 ): string {
   if (job.job_type === JobType.RESET_BUILD_ENV || !job.configuration) {
     return localize("firmware_jobs.build_env_label");
@@ -103,7 +107,11 @@ export function firmwareJobDisplayName(
       ? `${friendly} (${oldName} → ${job.new_name})`
       : `${oldName} → ${job.new_name}`;
   }
-  const device = devices.find((d) => d.configuration === job.configuration);
+  let device = devices.find((d) => d.configuration === job.configuration);
+  if (!device && jobs) {
+    const rename = findDependent(jobs, job.job_id, [JobType.RENAME]);
+    device = devices.find((d) => d.configuration === rename?.configuration);
+  }
   return device?.friendly_name || device?.name || job.configuration;
 }
 

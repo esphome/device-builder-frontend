@@ -325,7 +325,7 @@ export class ESPHomeFirmwareJobsDialog extends LitElement {
   };
 
   _jobDisplayName(job: FirmwareJob): string {
-    return firmwareJobDisplayName(job, this._devices, this._localize);
+    return firmwareJobDisplayName(job, this._devices, this._localize, this._jobs);
   }
 
   _openJob(job: FirmwareJob) {

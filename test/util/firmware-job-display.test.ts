@@ -194,3 +194,52 @@ describe("firmwareJobDisplayName (rename jobs)", () => {
     );
   });
 });
+
+describe("firmwareJobDisplayName (compile of a rename)", () => {
+  const compile = job({
+    job_id: "c1",
+    job_type: JobType.COMPILE,
+    configuration: "lamp.yaml",
+  });
+  const flash = (overrides: Partial<FirmwareJob>) =>
+    job({
+      job_id: "f1",
+      job_type: JobType.RENAME,
+      configuration: "desk.yaml",
+      new_name: "lamp",
+      depends_on: "c1",
+      ...overrides,
+    });
+  const jobsOf = (tail: FirmwareJob) =>
+    new Map([
+      ["c1", compile],
+      ["f1", tail],
+    ]);
+  const desk = {
+    name: "desk",
+    friendly_name: "Desk Lamp",
+    configuration: "desk.yaml",
+  } as ConfiguredDevice;
+
+  it("uses the device being renamed while the new YAML is not listed", () => {
+    expect(firmwareJobDisplayName(compile, [desk], localize, jobsOf(flash({})))).toBe(
+      "Desk Lamp"
+    );
+  });
+
+  it("prefers the device listed under its own configuration", () => {
+    const renamed = { ...desk, friendly_name: "Lamp", configuration: "lamp.yaml" };
+
+    expect(
+      firmwareJobDisplayName(compile, [desk, renamed], localize, jobsOf(flash({})))
+    ).toBe("Lamp");
+  });
+
+  it("only follows a rename that waits for this compile", () => {
+    const other = flash({ depends_on: "c2" });
+
+    expect(firmwareJobDisplayName(compile, [desk], localize, jobsOf(other))).toBe(
+      "lamp.yaml"
+    );
+  });
+});
