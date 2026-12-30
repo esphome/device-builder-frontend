@@ -265,7 +265,6 @@ describe("includeLinks click target", () => {
     const open = vi.fn();
     const doc = "a: !include common/a.yaml\n";
     const view = new EditorView({
-      parent: document.body,
       state: EditorState.create({
         doc,
         extensions: [esphomeYaml(), includeLinks(() => "kitchen.yaml", open, "open")],
