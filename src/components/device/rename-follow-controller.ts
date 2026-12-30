@@ -33,6 +33,8 @@ export class RenameFollowController implements ReactiveController {
 
   private _moving = Promise.resolve();
 
+  private _movedTo: string | null = null;
+
   constructor(
     host: ReactiveControllerHost,
     private readonly _opts: RenameFollowOptions
@@ -52,10 +54,20 @@ export class RenameFollowController implements ReactiveController {
     this._check();
   }
 
-  /** Resolves once the page has moved, or right away when it has no reason to. */
-  moved(): Promise<void> {
+  /** Resolves once the page has moved, or right away when it has no reason to;
+   *  ``false`` when the user opened another device instead. */
+  async moved(): Promise<boolean> {
+    const configuration = this._opts.configuration();
     this._check();
-    return this._moving;
+    while (this._rename && hasOpenDialog()) {
+      await new Promise((resolve) =>
+        window.addEventListener("wa-after-hide", resolve, { once: true })
+      );
+      // After the check that the same event starts.
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    await this._moving;
+    return [configuration, this._movedTo].includes(this._opts.configuration());
   }
 
   // The dialog counts as open until its own re-render.
@@ -81,6 +93,7 @@ export class RenameFollowController implements ReactiveController {
     }
     if (this._listed !== configuration) return;
     this._rename ??= this._finishedRename(configuration);
+    this._rename = this._rename && this._lastRename(this._rename);
     // Moving detaches the editor, which breaks a dialog open inside it.
     if (!this._rename || this._opts.busy() || hasOpenDialog()) return;
     const name = this._rename.new_name;
@@ -104,9 +117,17 @@ export class RenameFollowController implements ReactiveController {
     return renamed && !this._seenDone.get(last.job_id) ? last : undefined;
   }
 
+  /** The rename that gave the device its current name: *rename* or a later one. */
+  private _lastRename(rename: FirmwareJob): FirmwareJob {
+    const next = this._finishedRename(`${rename.new_name}.yaml`);
+    return next && next.created_at > rename.created_at ? this._lastRename(next) : rename;
+  }
+
   private async _follow(name: string): Promise<void> {
-    const url = deviceEditorUrl(`${name}.yaml`) + window.location.search;
+    const configuration = `${name}.yaml`;
+    const url = deviceEditorUrl(configuration) + window.location.search;
     if (!(await navigate(url, { replace: true }))) return;
+    this._movedTo = configuration;
     notifyInfo(this._opts.localize()("dashboard.action_friendly_name_success", { name }));
     // The router's render gives the page its new configuration.
     await new Promise((resolve) => setTimeout(resolve));

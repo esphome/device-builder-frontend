@@ -97,6 +97,18 @@ async function finishRename(page: Page): Promise<void> {
   await flush();
 }
 
+async function openDialog(): Promise<ESPHomeBaseDialog> {
+  const dialog = await mount(new ESPHomeBaseDialog(), { open: true });
+  dialog.addEventListener("after-hide", () => (dialog.open = false));
+  return dialog;
+}
+
+function hide(dialog: ESPHomeBaseDialog): void {
+  dialog
+    .shadowRoot!.querySelector("wa-dialog")!
+    .dispatchEvent(new Event("wa-after-hide", { bubbles: true, composed: true }));
+}
+
 describe("device page following a rename", () => {
   beforeEach(() => {
     installLeaveGuardInterceptor();
@@ -191,6 +203,77 @@ describe("device page following a rename", () => {
     expect(installed).toBe("living.yaml");
   });
 
+  it("waits with Install until an open dialog lets the page move", async () => {
+    const page = await mountPage([kitchen]);
+    const dialog = await openDialog();
+    page._yaml = "esphome:\n  name: kitchen\n  comment: mine\n";
+    await finishRename(page);
+
+    const installed = vi.fn();
+    const done = page._installAfterSave(() => installed(page._device?.configuration));
+    await flush();
+    expect(installed).not.toHaveBeenCalled();
+
+    hide(dialog);
+    await done;
+    expect(installed).toHaveBeenCalledExactlyOnceWith("living.yaml");
+  });
+
+  it("drops a waiting Install when the user opens another device", async () => {
+    const page = await mountPage([kitchen, porch]);
+    const dialog = await openDialog();
+    page._yaml = "esphome:\n  name: kitchen\n  comment: mine\n";
+    page._devices = [living, porch];
+    page._firmwareJobs = jobMap(rename);
+    await flush();
+
+    const installed = vi.fn();
+    const done = page._installAfterSave(installed);
+    await flush();
+    await navigate("/device/porch.yaml");
+    await flush();
+    hide(dialog);
+    await done;
+    expect(url()).toBe("/device/porch.yaml");
+    expect(installed).not.toHaveBeenCalled();
+  });
+
+  it("moves to the last name when the device was renamed again meanwhile", async () => {
+    const page = await mountPage([kitchen]);
+    page._yaml = "esphome:\n  name: kitchen\n  comment: mine\n";
+    await finishRename(page);
+    const again = {
+      ...rename,
+      job_id: "again",
+      configuration: "living.yaml",
+      created_at: "2026-02-02T00:00:00Z",
+      new_name: "porch",
+    };
+    page._firmwareJobs = jobMap(rename, again);
+    page._devices = [porch];
+    await flush();
+    expect(url()).toBe(OLD_URL);
+
+    await page._saveYaml();
+    await flush();
+    expect(url()).toBe("/device/porch.yaml?section=wifi");
+  });
+
+  it("ignores what the new name was renamed to before", async () => {
+    const page = await mountPage([kitchen, porch]);
+    const before = {
+      ...rename,
+      job_id: "before",
+      configuration: "living.yaml",
+      created_at: "2026-01-01T00:00:00Z",
+      new_name: "porch",
+    };
+    page._firmwareJobs = jobMap(before, rename);
+    page._devices = [living, porch];
+    await flush();
+    expect(url()).toBe(NEW_URL);
+  });
+
   it("keeps a section edit that failed to reach the text", async () => {
     const page = await mountPage([kitchen]);
     page._activeSection = { lastFlushFailed: true, flushPending: () => {} };
@@ -205,16 +288,13 @@ describe("device page following a rename", () => {
 
   it("waits for an open dialog to close, even if that clears the task", async () => {
     const page = await mountPage([kitchen]);
-    const dialog = await mount(new ESPHomeBaseDialog(), { open: true });
-    dialog.addEventListener("after-hide", () => (dialog.open = false));
+    const dialog = await openDialog();
     await finishRename(page);
     page._firmwareJobs = new Map();
     await flush();
     expect(url()).toBe(OLD_URL);
 
-    dialog
-      .shadowRoot!.querySelector("wa-dialog")!
-      .dispatchEvent(new Event("wa-after-hide", { bubbles: true, composed: true }));
+    hide(dialog);
     await flush();
     await flush();
     expect(url()).toBe(NEW_URL);

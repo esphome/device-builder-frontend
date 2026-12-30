@@ -1251,7 +1251,7 @@ export class ESPHomePageDevice extends LitElement {
     }
     if (!saved) return;
     // Saving lets the page of a renamed device move to the new name.
-    await this._renameFollow.moved();
+    if (!(await this._renameFollow.moved())) return;
     const start = async () => {
       try {
         await run();
