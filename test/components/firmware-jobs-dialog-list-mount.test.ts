@@ -14,7 +14,8 @@ vi.mock("../../src/util/notify.js", () => ({
 
 import { mount } from "../_dom.js";
 import { makeFirmwareJob } from "../_make-firmware-job.js";
-import { JobStatus } from "../../src/api/types/firmware-jobs.js";
+import type { ConfiguredDevice } from "../../src/api/types/devices.js";
+import { JobStatus, JobType } from "../../src/api/types/firmware-jobs.js";
 import { ESPHomeFirmwareJobsDialog } from "../../src/components/firmware-jobs-dialog.js";
 
 describe("firmware-jobs-dialog list mounting", () => {
@@ -40,5 +41,35 @@ describe("firmware-jobs-dialog list mounting", () => {
       .dispatchEvent(new CustomEvent("after-hide"));
     await dialog.updateComplete;
     expect(rows()).toBe(0);
+  });
+});
+
+describe("firmware-jobs-dialog job names", () => {
+  it("names a rename's compile after the device being renamed", async () => {
+    const dialog = new ESPHomeFirmwareJobsDialog();
+    dialog._devices = [
+      { name: "desk", friendly_name: "Desk Lamp", configuration: "desk.yaml" },
+    ] as ConfiguredDevice[];
+    dialog._jobs = new Map([
+      ["c1", makeFirmwareJob({ job_id: "c1", configuration: "lamp.yaml" })],
+      [
+        "r1",
+        makeFirmwareJob({
+          job_id: "r1",
+          job_type: JobType.RENAME,
+          configuration: "desk.yaml",
+          new_name: "lamp",
+          depends_on: "c1",
+        }),
+      ],
+    ]);
+    await mount(dialog);
+    dialog.open();
+    await dialog.updateComplete;
+
+    const names = [...dialog.shadowRoot!.querySelectorAll(".job-name")].map((el) =>
+      el.textContent?.trim()
+    );
+    expect(names.sort()).toEqual(["Desk Lamp", "Desk Lamp (desk → lamp)"]);
   });
 });

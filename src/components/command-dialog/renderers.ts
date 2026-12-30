@@ -99,7 +99,7 @@ export function renderQueuedOverlay(
   const running = host._isQueued ? runningJob(host._jobs) : null;
   const message = running
     ? host._localize("command.queued_waiting_for", {
-        name: firmwareJobDisplayName(running, host._devices, host._localize),
+        name: firmwareJobDisplayName(running, host._devices, host._localize, host._jobs),
       })
     : host._isRemoteQueued
       ? host._localize("command.queued_waiting_for_build_server")
