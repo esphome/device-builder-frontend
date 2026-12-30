@@ -7,16 +7,9 @@ import { customElement, property, state } from "lit/decorators.js";
 import { dialogCloseButtonStyles } from "../styles/dialog-close-button.js";
 import { centeredMobileDialog } from "../styles/dialog-mobile.js";
 import { EnterController } from "../util/enter-controller.js";
+import { openDialogs } from "../util/open-dialogs.js";
 
-/** Wrappers currently open, maintained by the class below. Backs
- *  cross-dialog navigation (``closeOpenDialogs``); dialogs not built on
- *  the wrapper don't participate. */
-const openDialogs = new Set<ESPHomeBaseDialog>();
-
-/** Whether any wrapper-based dialog is open (an operation may be running in it). */
-export function hasOpenDialog(): boolean {
-  return openDialogs.size > 0;
-}
+export { hasOpenDialog } from "../util/open-dialogs.js";
 
 /**
  * Request-close every open dialog except those inside *except*'s composed
