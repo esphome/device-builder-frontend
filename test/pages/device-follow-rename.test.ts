@@ -23,6 +23,7 @@ import {
 } from "../../src/api/types/firmware-jobs.js";
 import { ESPHomeBaseDialog } from "../../src/components/base-dialog.js";
 import { ESPHomePageDevice } from "../../src/pages/device.js";
+import { installLeaveGuardInterceptor, navigate } from "../../src/util/navigation.js";
 
 interface PageView {
   _api: ESPHomeAPI;
@@ -30,7 +31,10 @@ interface PageView {
   _devices: ConfiguredDevice[];
   _firmwareJobs: Map<string, FirmwareJob>;
   _yaml: string;
-  _activeSection: { lastFlushFailed: boolean; flushPending: () => void } | null;
+  _activeSection: {
+    lastFlushFailed: boolean;
+    flushPending: () => void | Promise<void>;
+  } | null;
   _device: ConfiguredDevice | null;
   _saveYaml(): Promise<boolean>;
   _installAfterSave(run: () => void): Promise<void>;
@@ -95,6 +99,7 @@ async function finishRename(page: Page): Promise<void> {
 
 describe("device page following a rename", () => {
   beforeEach(() => {
+    installLeaveGuardInterceptor();
     window.history.replaceState(null, "", OLD_URL);
   });
 
@@ -228,6 +233,62 @@ describe("device page following a rename", () => {
     expect(url()).toBe(OLD_URL);
   });
 
+  it("does not follow the rename of an earlier device with the same name", async () => {
+    const page = await mountPage([kitchen, living]);
+    // The job history can arrive after the devices.
+    page._firmwareJobs = jobMap(rename);
+    await flush();
+    page._devices = [living];
+    await flush();
+    expect(url()).toBe(OLD_URL);
+  });
+
+  it("does not follow a rename it only saw from another device's page", async () => {
+    window.history.replaceState(null, "", "/device/porch.yaml");
+    const page = await mountPage([kitchen, porch], "porch.yaml");
+    page._firmwareJobs = jobMap({ ...rename, status: JobStatus.RUNNING });
+    await flush();
+    page._devices = [kitchen, living, porch];
+    page._firmwareJobs = jobMap(rename);
+    await flush();
+
+    await navigate(OLD_URL);
+    page.id = "kitchen.yaml";
+    await flush();
+    page._devices = [living, porch];
+    await flush();
+    expect(url()).toBe(OLD_URL);
+  });
+
+  it("does not take a second device with the old name for the renamed one", async () => {
+    const page = await mountPage([kitchen]);
+    page._firmwareJobs = jobMap({ ...rename, status: JobStatus.RUNNING });
+    await flush();
+    page._yaml = "esphome:\n  name: kitchen\n  comment: mine\n";
+    await finishRename(page);
+
+    page._devices = [kitchen, living];
+    await page._saveYaml();
+    await flush();
+    page._devices = [living];
+    await flush();
+    expect(url()).toBe(OLD_URL);
+  });
+
+  it("follows when the job is done before the old device is gone", async () => {
+    const page = await mountPage([kitchen]);
+    page._firmwareJobs = jobMap({ ...rename, status: JobStatus.RUNNING });
+    await flush();
+    page._firmwareJobs = jobMap(rename);
+    page._devices = [kitchen, living];
+    await flush();
+    expect(url()).toBe(OLD_URL);
+
+    page._devices = [living];
+    await flush();
+    expect(url()).toBe(NEW_URL);
+  });
+
   it("does not follow once another device has used the old name", async () => {
     const page = await mountPage([kitchen]);
     const install = makeFirmwareJob({
@@ -263,5 +324,19 @@ describe("device page following a rename", () => {
     await saved;
     await flush();
     expect(url()).toBe("/");
+  });
+
+  it("lets the user leave while a section edit is still being written", async () => {
+    const page = await mountPage([kitchen]);
+    const edit = deferred<void>();
+    page._activeSection = { lastFlushFailed: false, flushPending: () => edit.promise };
+    const left = navigate("/");
+    await finishRename(page);
+
+    edit.resolve();
+    expect(await left).toBe(true);
+    await flush();
+    expect(url()).toBe("/");
+    expect(toast.info).not.toHaveBeenCalled();
   });
 });

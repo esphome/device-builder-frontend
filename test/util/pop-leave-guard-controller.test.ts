@@ -153,6 +153,28 @@ describe("PopLeaveGuardController", () => {
     expect(second.stopImmediatePropagation).toHaveBeenCalledTimes(1);
   });
 
+  it("reports a leave from its confirmation until the page has gone back", async () => {
+    let answer!: (ok: boolean) => void;
+    const { controller } = connect({
+      confirm: () => new Promise((resolve) => (answer = resolve)),
+    });
+    expect(controller.leaving).toBe(false);
+
+    const refused = runLeaveGuard();
+    expect(controller.leaving).toBe(true);
+    answer(false);
+    await refused;
+    expect(controller.leaving).toBe(false);
+
+    const allowed = runLeaveGuard();
+    answer(true);
+    await allowed;
+    // history.back() pops in a later task.
+    expect(controller.leaving).toBe(true);
+    window.dispatchEvent(popState());
+    expect(controller.leaving).toBe(false);
+  });
+
   it("resets the allow flag when the host disconnects", async () => {
     const { host } = connect();
     await runLeaveGuard();

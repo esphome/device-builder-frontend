@@ -563,7 +563,10 @@ export class ESPHomePageDevice extends LitElement {
     devices: () => this._devices,
     jobs: () => this._firmwareJobs,
     busy: () =>
-      this._saving || this._isDirty || (this._activeSection?.lastFlushFailed ?? false),
+      this._saving ||
+      this._isDirty ||
+      (this._activeSection?.lastFlushFailed ?? false) ||
+      this._leaveGuard.leaving,
     localize: () => this._localize,
   });
 

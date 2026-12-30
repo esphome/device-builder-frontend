@@ -4,6 +4,7 @@ import { type FirmwareJob, JobStatus, JobType } from "../../api/types/firmware-j
 import type { LocalizeFunc } from "../../common/localize.js";
 import { withBase } from "../../util/base-path.js";
 import { deviceEditorUrl } from "../../util/file-paths.js";
+import { isTerminalJob } from "../../util/firmware-job-status.js";
 import { navigate } from "../../util/navigation.js";
 import { notifyInfo } from "../../util/notify.js";
 import { hasOpenDialog } from "../../util/open-dialogs.js";
@@ -12,7 +13,7 @@ export interface RenameFollowOptions {
   configuration: () => string;
   devices: () => readonly ConfiguredDevice[];
   jobs: () => ReadonlyMap<string, FirmwareJob>;
-  /** Something on the page is unsaved or being saved. */
+  /** Something on the page is unsaved or being saved, or the user is leaving. */
   busy: () => boolean;
   localize: () => LocalizeFunc;
 }
@@ -22,6 +23,10 @@ export class RenameFollowController implements ReactiveController {
   /** The page's configuration once it was in the device list. A device that
    *  never was may only share its name with an old rename in the job history. */
   private _listed: string | null = null;
+
+  /** Jobs first seen while the page's device was listed, by whether they were done
+   *  then. A rename that was done is of an earlier device with the same name. */
+  private _seenDone = new Map<string, boolean>();
 
   /** The finished rename; its job can be cleared while the page waits. */
   private _rename: FirmwareJob | undefined;
@@ -63,6 +68,13 @@ export class RenameFollowController implements ReactiveController {
     // The page stays up while the next one loads.
     if (window.location.pathname !== withBase(deviceEditorUrl(configuration))) return;
     if (this._isListed(configuration)) {
+      // The page's device is another one than before.
+      if (this._listed !== configuration || this._rename) this._seenDone.clear();
+      for (const job of this._opts.jobs().values()) {
+        if (!this._seenDone.has(job.job_id)) {
+          this._seenDone.set(job.job_id, isTerminalJob(job));
+        }
+      }
       this._listed = configuration;
       this._rename = undefined;
       return;
@@ -89,7 +101,7 @@ export class RenameFollowController implements ReactiveController {
     // A job after the rename means that another device uses the name now.
     const renamed =
       last?.job_type === JobType.RENAME && last.status === JobStatus.COMPLETED;
-    return renamed ? last : undefined;
+    return renamed && !this._seenDone.get(last.job_id) ? last : undefined;
   }
 
   private async _follow(name: string): Promise<void> {
