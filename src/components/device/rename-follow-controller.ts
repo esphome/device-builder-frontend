@@ -33,6 +33,7 @@ export class RenameFollowController implements ReactiveController {
 
   private _moving = Promise.resolve();
 
+  /** Where the last move went, until the user opens another device. */
   private _movedTo: string | null = null;
 
   constructor(
@@ -88,6 +89,7 @@ export class RenameFollowController implements ReactiveController {
         }
       }
       this._listed = configuration;
+      if (this._movedTo !== configuration) this._movedTo = null;
       this._rename = undefined;
       return;
     }

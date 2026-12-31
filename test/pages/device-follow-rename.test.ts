@@ -238,6 +238,31 @@ describe("device page following a rename", () => {
     expect(installed).not.toHaveBeenCalled();
   });
 
+  it("drops a waiting Install when the user goes back to a device it moved to", async () => {
+    const page = await mountPage([kitchen, porch]);
+    page._devices = [living, porch];
+    page._firmwareJobs = jobMap(rename);
+    await flush();
+    expect(url()).toBe(NEW_URL);
+
+    await navigate("/device/porch.yaml");
+    await flush();
+    const dialog = await openDialog();
+    const other = { ...rename, job_id: "other", configuration: "porch.yaml" };
+    page._devices = [living, makeConfiguredDevice({ configuration: "attic.yaml" })];
+    page._firmwareJobs = jobMap(rename, { ...other, new_name: "attic" });
+    await flush();
+
+    const installed = vi.fn();
+    const done = page._installAfterSave(installed);
+    await flush();
+    await navigate("/device/living.yaml");
+    await flush();
+    hide(dialog);
+    await done;
+    expect(installed).not.toHaveBeenCalled();
+  });
+
   it("moves to the last name when the device was renamed again meanwhile", async () => {
     const page = await mountPage([kitchen]);
     page._yaml = "esphome:\n  name: kitchen\n  comment: mine\n";
