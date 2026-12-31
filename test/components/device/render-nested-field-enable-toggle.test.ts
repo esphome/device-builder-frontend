@@ -6,7 +6,8 @@
  * their group holds a value, so an untouched one is silently "off".
  * ``renderNestedField`` gives those a ``wa-switch``; ``onEnableToggle``
  * is the change handler: on restores the stashed config (or seeds
- * whichever identity field the schema offers) and expands, off stashes
+ * whichever identity field or defaulted child the schema offers)
+ * and expands, off stashes
  * then clears the group so the block leaves the YAML. Switch state
  * derives from the current values (loaded from YAML), so it round-trips.
  */
@@ -350,12 +351,80 @@ describe("onEnableToggle", () => {
     expect(ctx.emitChange).toHaveBeenCalledWith(["pwm", "divider"], "1");
   });
 
-  it("keeps the no-op for an undemanded entity block that only has a defaulted child", () => {
-    const entry = makeSensorEntry({
-      key: "level",
+  it("seeds a defaulted child for an undemanded entity block whose presence matters", () => {
+    // A light's power_estimation: no name or id, but turning it on with its
+    // defaults enables estimation, so the switch must be able to write it.
+    const entry = makeConfigEntry({
+      key: "power_estimation",
+      type: ConfigEntryType.NESTED,
+      platform_type: "light",
       config_entries: [
         makeConfigEntry({
-          key: "accuracy_decimals",
+          key: "idle_ma_per_led",
+          type: ConfigEntryType.FLOAT,
+          default_value: "1.0",
+        }),
+        makeConfigEntry({
+          key: "ma_per_led_red",
+          type: ConfigEntryType.FLOAT,
+          default_value: "20.0",
+        }),
+      ],
+    });
+    const ctx = makeRenderCtx({});
+    onEnableToggle({
+      entry,
+      path: ["power_estimation"],
+      key: "power_estimation",
+      isOpen: false,
+      checked: true,
+      label: "Power Estimation",
+      ctx,
+    });
+    expect(ctx.emitChange).toHaveBeenCalledWith(
+      ["power_estimation", "idle_ma_per_led"],
+      "1.0"
+    );
+    expect(ctx.toggleNested).toHaveBeenCalledWith("power_estimation");
+  });
+
+  // A switch's restore_state: no name or id, but state defaults to KEEP
+  // and presence alone restores the saved state at boot.
+  it("seeds a defaulted child for a switch's restore_state block", () => {
+    const entry = makeConfigEntry({
+      key: "restore_state",
+      type: ConfigEntryType.NESTED,
+      platform_type: "switch",
+      config_entries: [
+        makeConfigEntry({
+          key: "state",
+          type: ConfigEntryType.STRING,
+          default_value: "KEEP",
+        }),
+        makeConfigEntry({ key: "storage", type: ConfigEntryType.STRING }),
+      ],
+    });
+    const ctx = makeRenderCtx({});
+    onEnableToggle({
+      entry,
+      path: ["restore_state"],
+      key: "restore_state",
+      isOpen: false,
+      checked: true,
+      label: "Restore State",
+      ctx,
+    });
+    expect(ctx.emitChange).toHaveBeenCalledWith(["restore_state", "state"], "KEEP");
+    expect(ctx.toggleNested).toHaveBeenCalledWith("restore_state");
+  });
+
+  it("keeps the no-op for an undemanded plain block with a defaulted child", () => {
+    const entry = makeSensorEntry({
+      key: "pwm",
+      platform_type: null,
+      config_entries: [
+        makeConfigEntry({
+          key: "divider",
           type: ConfigEntryType.INTEGER,
           default_value: "1",
         }),
@@ -364,14 +433,14 @@ describe("onEnableToggle", () => {
     const ctx = makeRenderCtx({});
     onEnableToggle({
       entry,
-      path: ["level"],
-      key: "level",
+      path: ["pwm"],
+      key: "pwm",
       isOpen: false,
       checked: true,
-      label: "Level",
+      label: "PWM",
       ctx,
     });
-    expect(ctx.emitChange).toHaveBeenCalledWith(["level"], undefined);
+    expect(ctx.emitChange).toHaveBeenCalledWith(["pwm"], undefined);
   });
 
   it("never seeds the label into a plain block's name", () => {
