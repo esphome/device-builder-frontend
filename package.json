@@ -48,7 +48,7 @@
     "@lit/reactive-element": "2.1.2",
     "@mdi/js": "7.4.47",
     "@replit/codemirror-indentation-markers": "^6.5.3",
-    "@tanstack/lit-table": "^9.3.3",
+    "@tanstack/lit-table": "^9.3.8",
     "codemirror": "^6.0.2",
     "fflate": "^0.8.4",
     "intl-messageformat": "^13.0.0",
