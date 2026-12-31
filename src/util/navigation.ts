@@ -171,6 +171,8 @@ export class PopLeaveGuardController implements ReactiveController {
    * between the confirm resolving and the flag write. */
   private _allowingLeave = false;
 
+  private _confirming = 0;
+
   private readonly _guard: LeaveGuard;
 
   constructor(
@@ -178,11 +180,21 @@ export class PopLeaveGuardController implements ReactiveController {
     private readonly _opts: PopLeaveGuardOptions
   ) {
     this._guard = async () => {
-      const ok = await this._opts.confirmLeave();
-      if (ok) this._allowingLeave = true;
-      return ok;
+      this._confirming++;
+      try {
+        const ok = await this._opts.confirmLeave();
+        if (ok) this._allowingLeave = true;
+        return ok;
+      } finally {
+        this._confirming--;
+      }
     };
     host.addController(this);
+  }
+
+  /** Whether a leave is being confirmed, or was and has yet to happen. */
+  get leaving(): boolean {
+    return this._confirming > 0 || this._allowingLeave;
   }
 
   hostConnected(): void {

@@ -103,6 +103,23 @@ describe("device page initial YAML loading gate", () => {
     expect(view._savedYaml).toBe("");
   });
 
+  it("does not give the editor the prior device's text for the new id", async () => {
+    const getConfig = vi.fn().mockResolvedValue("esphome:\n  name: kitchen\n");
+    const page = await mountPage(makeApi(getConfig));
+    const editor = editorIn(page) as unknown as { configuration: string; yaml: string };
+
+    getConfig.mockResolvedValue("esphome:\n  name: porch\n");
+    page.id = "porch.yaml";
+    await page.updateComplete;
+    // It would keep that text as the one undo goes back to.
+    expect(editor.configuration).toBe("kitchen.yaml");
+
+    await flushMicrotasks(8);
+    await page.updateComplete;
+    expect(editor.configuration).toBe("porch.yaml");
+    expect(editor.yaml).toBe("esphome:\n  name: porch\n");
+  });
+
   it("drops a stale reply when the id changes away and back mid-flight", async () => {
     const settlers: Array<(yaml: string) => void> = [];
     const getConfig = vi.fn(

@@ -22,6 +22,7 @@ import type { DeviceLayoutMode } from "../components/device/device-editor.js";
 // page itself doesn't pass it down anymore now that the step CTAs
 // always render.
 import { DeviceInstallController } from "../components/device/device-install-controller.js";
+import { RenameFollowController } from "../components/device/rename-follow-controller.js";
 import type {
   SectionEditor,
   YamlDraftDetail,
@@ -41,6 +42,7 @@ import {
   apiContext,
   devicesContext,
   devicesLoadedContext,
+  firmwareJobsContext,
   localizeContext,
   resolvedComponentsContext,
   resolvedPlatformsContext,
@@ -167,6 +169,10 @@ export class ESPHomePageDevice extends LitElement {
   @state()
   private _activeJobs: Map<string, FirmwareJob> = new Map();
 
+  @consume({ context: firmwareJobsContext, subscribe: true })
+  @state()
+  private _firmwareJobs: Map<string, FirmwareJob> = new Map();
+
   @property()
   id = "";
 
@@ -221,6 +227,8 @@ export class ESPHomePageDevice extends LitElement {
     super.willUpdate(changedProperties);
     if (changedProperties.has("id")) {
       this._providedSecretControls = !isNestedDevice(this.id);
+      // Before the render: the YAML editor would keep the prior device's text for undo.
+      if (this.id) void this._load.start();
     }
     if (!changedProperties.has("_devices") && !changedProperties.has("id")) return;
     const device = this._device;
@@ -550,6 +558,18 @@ export class ESPHomePageDevice extends LitElement {
     url: () => deviceEditorUrl(this.id),
   });
 
+  protected readonly _renameFollow = new RenameFollowController(this, {
+    configuration: () => this.id,
+    devices: () => this._devices,
+    jobs: () => this._firmwareJobs,
+    busy: () =>
+      this._saving ||
+      this._isDirty ||
+      (this._activeSection?.lastFlushFailed ?? false) ||
+      this._leaveGuard.leaving,
+    localize: () => this._localize,
+  });
+
   private get _isYamlDirty(): boolean {
     return this._yaml !== this._savedYaml;
   }
@@ -737,7 +757,6 @@ export class ESPHomePageDevice extends LitElement {
       // YAML rides the reused element and Save writes it to this file.
       this._yaml = "";
       this._savedYaml = "";
-      void this._load.start();
     }
     // Devices context arrives async after connect; kick off the board
     // fetch as soon as we have a `board_id` (and re-fetch only when it
@@ -1231,6 +1250,8 @@ export class ESPHomePageDevice extends LitElement {
       this._suppressBoardPrompt = false;
     }
     if (!saved) return;
+    // Saving lets the page of a renamed device move to the new name.
+    if (!(await this._renameFollow.moved())) return;
     const start = async () => {
       try {
         await run();
