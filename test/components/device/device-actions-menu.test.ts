@@ -13,6 +13,7 @@ vi.mock("@home-assistant/webawesome/dist/components/icon/icon.js", () => ({}));
 
 import { findMenuItem, identityLocalize } from "../../_dom.js";
 import { ESPHomeDeviceActionsMenu } from "../../../src/components/device/device-actions-menu.js";
+import { TOAST_CLEARANCE_PROPERTY } from "../../../src/util/toast-clearance-controller.js";
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -67,6 +68,33 @@ function pressEnter(row: HTMLElement): void {
 }
 
 describe("esphome-device-actions-menu", () => {
+  it("keeps notifications above the open menu and restores the action row on close", async () => {
+    const row = document.createElement("div");
+    document.body.append(row);
+    const el = new ESPHomeDeviceActionsMenu();
+    row.append(el);
+    await el.updateComplete;
+    const clearance = () =>
+      document.documentElement.style.getPropertyValue(TOAST_CLEARANCE_PROPERTY);
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        const height = this.matches('[role="menu"]') ? 160 : 40;
+        return new DOMRect(0, window.innerHeight - height, 200, height);
+      });
+    try {
+      const rows = await openMenu(el);
+      expect(clearance()).toBe("160px");
+      rows[LOGS].click();
+      await el.updateComplete;
+      expect(clearance()).toBe("40px");
+      el.remove();
+      expect(clearance()).toBe("");
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
   it("is closed until the kebab is clicked, then shows all three actions", async () => {
     const el = await mount();
     expect(items(el)).toHaveLength(0);
