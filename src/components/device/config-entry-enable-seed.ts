@@ -61,10 +61,12 @@ export interface EnableSeed {
 /**
  * What switching the still-empty block *entry* on writes, or null.
  *
- * An entity's ``name``, else a declaring id, else, only for a block a group
- * in ``opts.requiredGroups`` demands, the first child the form would show
- * whose default serializes. The paint, the switch and the toggle all read
- * this, so none can offer what the others can't do.
+ * An entity's ``name``, else a declaring id, else the first child the form
+ * would show whose default serializes: for a plain block only when a group in
+ * ``opts.requiredGroups`` demands it, for an entity block also when its
+ * presence alone is meaningful (a light's ``power_estimation`` or
+ * ``restore_state``, a switch's ``restore_state``). The paint, the switch and
+ * the toggle all read this, so none can offer what the others can't do.
  */
 export function enableSeed(
   entry: ConfigEntry,
@@ -76,9 +78,12 @@ export function enableSeed(
     return { from: "name", key: "name" };
   const id = declaringIdChild(entry, false);
   if (id) return { from: "id", key: id.key };
-  // A child's default is written only to satisfy a group; an undemanded
-  // entity sub-reading with no identity keeps its no-op.
-  if (!isDemanded(entry, opts)) return null;
+  // A plain block's child default is written only to satisfy a group. An
+  // entity block can write it to turn a presence-only feature on
+  // (``power_estimation``, ``restore_state``); with no defaulted child
+  // (``initial_state``) there is still nothing valid to write and the
+  // no-op stays.
+  if (entry.platform_type == null && !isDemanded(entry, opts)) return null;
   const defaulted = children.find(
     (c) =>
       !c.hidden &&
