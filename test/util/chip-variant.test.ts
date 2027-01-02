@@ -79,6 +79,17 @@ describe("chipNameToVariant", () => {
     expect(chipNameToVariant("ESP32 (revision 3)")).toBe("esp32");
   });
 
+  it("strips esptool-js's 'unknown' marker on an unreadable package id (#3192)", () => {
+    // esptool-js reports "unknown <name> (revision …)" when the eFuse
+    // package version isn't one it knows, which previously fell through to
+    // the raw "unknown esp32c5" token and failed the chip check.
+    expect(chipNameToVariant("unknown ESP32-C5 (revision v1.2)")).toBe("esp32c5");
+    expect(chipNameToVariant("unknown ESP32-C6 (revision v0.1)")).toBe("esp32c6");
+    expect(chipNameToVariant("unknown ESP32-S3 (revision v0.2)")).toBe("esp32s3");
+    // Case-insensitive, for esptool's own "Unknown …" spelling.
+    expect(chipNameToVariant("Unknown ESP32-C5 (revision v1.2)")).toBe("esp32c5");
+  });
+
   it("returns the normalized input for unknown chips", () => {
     expect(chipNameToVariant("RP2040")).toBe("rp2040");
     expect(chipNameToVariant("Unknown-Chip")).toBe("unknownchip");
